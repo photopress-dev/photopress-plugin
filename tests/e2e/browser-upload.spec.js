@@ -27,12 +27,17 @@ const name = `pp-browser-upload-${ Date.now() }.jpg`;
 const big = path.join( os.tmpdir(), name );
 
 test.beforeAll( () => {
+	// Neither is there until its settings are first saved.
 	for ( const key of [ METADATA, IMAGES ] ) {
-		saved[ key ] = lastLine( wp( 'option', 'get', key, '--format=json' ) );
+		try {
+			saved[ key ] = lastLine( wp( 'option', 'get', key, '--format=json' ) );
+		} catch ( e ) {
+			saved[ key ] = null;
+		}
 	}
 
 	wp( 'option', 'update', METADATA, JSON.stringify( {
-		...JSON.parse( saved[ METADATA ] ),
+		...JSON.parse( saved[ METADATA ] || '{}' ),
 		embed_licensor_enable: true,
 		web_statement_of_rights: 'https://example.test/license',
 		licensor_name: 'Test Licensor',
@@ -57,7 +62,11 @@ test.afterAll( () => {
 	}
 
 	for ( const key of [ METADATA, IMAGES ] ) {
-		wp( 'option', 'update', key, saved[ key ], '--format=json' );
+		if ( saved[ key ] ) {
+			wp( 'option', 'update', key, saved[ key ], '--format=json' );
+		} else {
+			wp( 'eval', `delete_option( '${ key }' );` );
+		}
 	}
 	fs.rmSync( big, { force: true } );
 } );
