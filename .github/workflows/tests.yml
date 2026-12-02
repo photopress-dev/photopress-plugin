@@ -56,13 +56,30 @@ jobs:
     - name: Build
       run: npm run build
 
+  wordpress:
+    name: WordPress versions
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: versions
+      run: echo "matrix=$( python3 -I tests/e2e/ci/versions.py )" >> "$GITHUB_OUTPUT"
+
   e2e:
-    name: End-to-end
+    name: End-to-end, WordPress ${{ matrix.version }} (${{ matrix.role }})
+    needs: wordpress
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # One run at a time: the offload spec shares the AWS test bucket.
+    strategy:
+      fail-fast: false
+      # The beta or release candidate while there is one, the latest release
+      # and the one before (tests/e2e/ci/versions.py).
+      matrix: ${{ fromJSON( needs.wordpress.outputs.matrix ) }}
+    # One run at a time for each version. GitHub keeps one waiting job in a
+    # group and cancels any other, so each version has its own.
     concurrency:
-      group: e2e
+      group: e2e-${{ matrix.role }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -78,6 +95,7 @@ jobs:
     env:
       PP_E2E_URL: http://localhost
       PP_E2E_WP_PATH: /tmp/wordpress
+      PP_E2E_WP_VERSION: ${{ matrix.version }}
       # The runner has memory for the block editor (editor-*.spec.js).
       PP_E2E_EDITOR: 1
     steps:
@@ -110,9 +128,10 @@ jobs:
       run: bash tests/e2e/ci/setup.sh
     # The IAM role for the AWS test bucket and distribution, which only this
     # repository can take: not for pull requests from forks, which GitHub
-    # gives no token. Without it the offload spec skips.
+    # gives no token. Without it the offload spec skips. On the latest
+    # release only, as the bucket takes one run at a time.
     - name: AWS
-      if: vars.PP_E2E_AWS_ROLE != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+      if: matrix.role == 'current' && vars.PP_E2E_AWS_ROLE != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
       uses: aws-actions/configure-aws-credentials@v4
       with:
         role-to-assume: ${{ vars.PP_E2E_AWS_ROLE }}
@@ -133,13 +152,16 @@ jobs:
     - name: Playwright
       run: npm run test:e2e
     # The screenshots and wiki images of the block editor, which only the
-    # runner has memory for (screenshots.js), kept with the run.
+    # runner has memory for (screenshots.js), kept with the run. Of the
+    # latest release only.
     - name: Editor screenshots
+      if: matrix.role == 'current'
       run: npx playwright test --config tests/e2e/screenshots.config.js -g "in the Site Editor"
       env:
         PP_SHOTS_OUT: tests/e2e/.results/editor-screenshots
         PP_WIKI_OUT: tests/e2e/.results/editor-screenshots
     - uses: actions/upload-artifact@v4
+      if: matrix.role == 'current'
       with:
         name: editor-screenshots
         path: tests/e2e/.results/editor-screenshots
@@ -151,7 +173,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: failure()
       with:
-        name: e2e-results
+        name: e2e-results-${{ matrix.role }}
         path: tests/e2e/.results
         # .results is a hidden folder, which upload-artifact leaves out by default.
         include-hidden-files: true
