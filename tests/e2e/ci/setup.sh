@@ -8,6 +8,7 @@
 #
 #   PP_E2E_WP_PATH  Where to put WordPress. Required.
 #   PP_E2E_URL      The site's address. Default http://localhost.
+#   PP_E2E_WP_VERSION  The WordPress version, such as 7.2-RC4. Default the latest.
 set -euo pipefail
 
 plugin=$( cd "$( dirname "$0" )/../../.." && pwd )
@@ -15,7 +16,7 @@ wp_path=${PP_E2E_WP_PATH:?Set PP_E2E_WP_PATH}
 url=${PP_E2E_URL:-http://localhost}
 wp() { command wp --path="$wp_path" "$@"; }
 
-wp core download --quiet
+wp core download --version="${PP_E2E_WP_VERSION:-latest}" --quiet
 wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check --quiet
 # Notices to a log, kept with the results, not into the pages.
 wp config set WP_DEBUG true --raw

@@ -78,6 +78,8 @@ jobs:
     env:
       PP_E2E_URL: http://localhost
       PP_E2E_WP_PATH: /tmp/wordpress
+      # WordPress 7.2's last release candidate, for this branch only.
+      PP_E2E_WP_VERSION: 7.2-RC4
       # The runner has memory for the block editor (editor-*.spec.js).
       PP_E2E_EDITOR: 1
     steps:
