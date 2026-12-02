@@ -107,6 +107,14 @@ jobs:
         ini-values: upload_max_filesize=64M, post_max_size=64M, memory_limit=512M
         tools: wp-cli
         coverage: none
+    # setup-php's download of WP-CLI fails now and then without failing the
+    # step ("Could not setup wp-cli"); then fetched here, with retries.
+    - name: WP-CLI
+      run: |
+        command -v wp && exit 0
+        sudo curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 -o /usr/local/bin/wp https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+        sudo chmod +x /usr/local/bin/wp
+        wp --version
     - name: Varnish and ExifTool
       run: |
         sudo apt-get update -q
