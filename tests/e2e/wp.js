@@ -22,8 +22,12 @@ function wp( ...args ) {
 // Plugins may print notices before the output; the JSON is the last line.
 const lastLine = ( out ) => out.trim().split( '\n' ).pop();
 
+/** Whether core shows dynamic galleries (core/attached-media), new in WordPress 7.1. */
+const dynamicGalleries = () => '1' === lastLine( wp( 'eval', "echo function_exists( 'block_core_gallery_resolve_dynamic_source' ) ? 1 : 0;" ) );
+
 module.exports = {
 	wp,
 	fixtures: ( ...args ) => wp( 'eval-file', FIXTURES, ...args ),
 	lastLine,
+	dynamicGalleries,
 };
