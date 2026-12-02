@@ -54,6 +54,11 @@ class images extends photopress_module {
 
 		add_filter( 'wp_editor_set_quality', [ self::class, 'quality' ], 10, 2 );
 		add_filter( 'intermediate_image_sizes_advanced', [ self::class, 'enabledSizes' ] );
+		// The sizes a browser makes of an upload (WordPress 7.1's block
+		// editor, 7.2's Media Library), from the list the server gives it.
+		add_filter( 'wp_get_missing_image_subsizes', [ self::class, 'enabledSizes' ] );
+		add_filter( 'rest_request_before_callbacks', [ self::class, 'noteFinalize' ], 10, 3 );
+		add_filter( 'rest_request_after_callbacks', [ self::class, 'endFinalize' ] );
 		add_action( 'rest_api_init', [ self::class, 'registerRoutes' ] );
 		add_filter( 'wp_generate_attachment_metadata', [ self::class, 'markUpToDate' ], 10, 3 );
 		add_filter( 'wp_image_editors', [ self::class, 'limitEditors' ] );
@@ -234,12 +239,36 @@ class images extends photopress_module {
 	}
 
 	/**
+	 * Whether the REST request being served finishes an upload whose sizes a
+	 * browser made: POST /wp/v2/media/<id>/finalize.
+	 */
+	private static $finalizing = false;
+
+	/** rest_request_before_callbacks: notes a finalize request. */
+	public static function noteFinalize( $response, $handler = null, $request = null ) {
+
+		self::$finalizing = $request instanceof \WP_REST_Request && 1 === preg_match( '#^/wp/v2/media/\d+/finalize$#', $request->get_route() );
+
+		return $response;
+	}
+
+	/** rest_request_after_callbacks: the request is over. */
+	public static function endFinalize( $response ) {
+
+		self::$finalizing = false;
+
+		return $response;
+	}
+
+	/**
 	 * wp_generate_attachment_metadata: an image uploaded now is made at the
-	 * quality as it is.
+	 * quality as it is. Its sizes are made on upload ("create"), or by the
+	 * browser, which uses this quality too and ends with finalize ("update").
+	 * Other updates add sizes to older ones, made at another quality perhaps.
 	 */
 	public static function markUpToDate( $metadata, $id, $context = 'create' ) {
 
-		if ( 'create' === $context && ! empty( $metadata['sizes'] ) ) {
+		if ( ( 'create' === $context || self::$finalizing ) && ! empty( $metadata['sizes'] ) ) {
 			update_post_meta( $id, self::QUALITY_META, self::settings()['quality'] );
 		}
 

@@ -200,6 +200,38 @@ final class ImagesTest extends TestCase {
 		$this->assertSame( [ 7 => [ images::QUALITY_META => 88 ] ], $saved );
 	}
 
+	public function test_an_upload_whose_sizes_a_browser_made_is_recorded_at_the_quality(): void {
+
+		$this->settings( 88 );
+		$saved = [];
+		Functions\when( 'update_post_meta' )->alias( static function ( $id, $key, $value ) use ( &$saved ) { $saved[ $id ][ $key ] = $value; } );
+
+		// The browser's sizes are added by POST /wp/v2/media/<id>/finalize,
+		// which ends with the metadata filter as an update.
+		images::noteFinalize( null, [], new \WP_REST_Request( 'POST', '/wp/v2/media/7/finalize' ) );
+		images::markUpToDate( $this->meta(), 7, 'update' );
+		images::endFinalize( null );
+
+		// Any other update, or another request, is not one.
+		images::markUpToDate( $this->meta(), 8, 'update' );
+		images::noteFinalize( null, [], new \WP_REST_Request( 'POST', '/wp/v2/media/9/sideload' ) );
+		images::markUpToDate( $this->meta(), 9, 'update' );
+		images::endFinalize( null );
+
+		$this->assertSame( [ 7 => [ images::QUALITY_META => 88 ] ], $saved );
+	}
+
+	public function test_a_browser_is_given_only_the_sizes_turned_on_to_make(): void {
+
+		$this->settings( 82, 'thumbnail' );
+
+		$module = ( new \ReflectionClass( images::class ) )->newInstanceWithoutConstructor();
+		$module->definePublicHooks();
+
+		$this->assertNotFalse( has_filter( 'wp_get_missing_image_subsizes', [ images::class, 'enabledSizes' ] ) );
+		$this->assertSame( [ '800x800' ], array_keys( images::enabledSizes( array_intersect_key( self::SIZES, array_flip( [ 'thumbnail', '800x800' ] ) ) ) ) );
+	}
+
 	public function test_images_without_a_quality_are_taken_to_have_the_first_setting(): void {
 
 		$this->settings( 90 );
