@@ -45,6 +45,31 @@ final class GalleryLayoutTest extends TestCase {
 		$this->assertSame( self::GALLERY, $this->render( [ 'photopressLayout' => 'carousel' ] ) );
 	}
 
+	public function test_a_photopress_layout_applies_only_on_the_core_layout_it_is_drawn_on(): void {
+
+		foreach ( [ [], [ 'layout' => [ 'type' => 'flex' ] ], [ 'layout' => [] ], [ 'layout' => 'flex' ] ] as $core ) {
+			$this->assertSame( 'masonry', gallery::layoutOf( [ 'photopressLayout' => 'masonry' ] + $core ), wp_json_encode( $core ) );
+		}
+
+		// Switched to WordPress 7.2's Gallery Grid, or any other core layout:
+		// the attribute is kept, the gallery is in core's layout.
+		foreach ( [ 'grid', 'constrained', 'some-future-layout' ] as $type ) {
+			$this->assertSame( '', gallery::layoutOf( [ 'photopressLayout' => 'masonry', 'layout' => [ 'type' => $type ] ] ), $type );
+		}
+
+		$this->assertSame( '', gallery::layoutOf( [ 'photopressLayout' => 'carousel' ] ) );
+		$this->assertSame( '', gallery::layoutOf( [ 'photopressLayout' => [ 'masonry' ] ] ) );
+	}
+
+	public function test_a_gallery_switched_to_a_core_grid_is_left_to_core(): void {
+
+		Functions\expect( 'wp_enqueue_style' )->never();
+
+		$grid = str_replace( 'columns-default is-cropped wp-block-gallery-1 is-layout-flex', 'is-layout-grid', self::GALLERY );
+
+		$this->assertSame( $grid, $this->render( [ 'photopressLayout' => 'masonry', 'layout' => [ 'type' => 'grid', 'columnCount' => 3 ] ], $grid ) );
+	}
+
 	/** The sizes attribute of each image in the rendered gallery. */
 	private static function sizesOf( string $html ): array {
 

@@ -22,6 +22,36 @@ class gallery extends photopress_module {
 	const LAYOUTS = [ 'masonry', 'rows', 'mosaic' ];
 
 	/**
+	 * The core layout (the gallery's layout.type) each of LAYOUTS is drawn
+	 * on. A gallery is in a PhotoPress layout only while its core layout is
+	 * this one: switched to another, such as WordPress 7.2's Gallery Grid, it
+	 * is in core's. Keep in step with LAYOUT_TYPES in
+	 * src/variations/gallery-layouts.js.
+	 */
+	const LAYOUT_TYPES = [ 'masonry' => 'flex', 'rows' => 'flex', 'mosaic' => 'flex' ];
+
+	/**
+	 * A gallery's core layout type: flex when none is saved, as core renders it.
+	 */
+	public static function layoutTypeOf( array $attrs ) {
+
+		$type = is_array( $attrs['layout'] ?? null ) ? ( $attrs['layout']['type'] ?? '' ) : '';
+
+		return is_string( $type ) && '' !== $type ? $type : 'flex';
+	}
+
+	/**
+	 * A gallery's PhotoPress layout, or '': one of LAYOUTS, drawn on the core
+	 * layout it needs.
+	 */
+	public static function layoutOf( array $attrs ) {
+
+		$layout = $attrs['photopressLayout'] ?? '';
+
+		return is_string( $layout ) && isset( self::LAYOUT_TYPES[ $layout ] ) && self::LAYOUT_TYPES[ $layout ] === self::layoutTypeOf( $attrs ) ? $layout : '';
+	}
+
+	/**
 	 * How a gallery shows its images' captions: "theme", as the theme styles
 	 * them (core's: over the image's foot); "below", under the image;
 	 * "hover", over the image while the pointer is on it, and under it where
@@ -99,7 +129,7 @@ class gallery extends photopress_module {
 
 		$attrs = (array) ( $parsed['attrs'] ?? [] );
 
-		if ( ! in_array( $attrs['photopressLayout'] ?? '', self::LAYOUTS, true ) && empty( $attrs['photopressSlideshow'] ) && ! metadata::licensingEnabled() ) {
+		if ( ! self::layoutOf( $attrs ) && empty( $attrs['photopressSlideshow'] ) && ! metadata::licensingEnabled() ) {
 			return $parsed;
 		}
 
@@ -298,7 +328,7 @@ class gallery extends photopress_module {
 	public function renderGalleryLayout( $content, $block, $instance = null ) {
 
 		$attrs         = $instance ? $instance->attributes : ( $block['attrs'] ?? [] );
-		$layout        = in_array( $attrs['photopressLayout'] ?? '', self::LAYOUTS, true ) ? $attrs['photopressLayout'] : '';
+		$layout        = self::layoutOf( (array) $attrs );
 		$slideshow     = ! empty( $attrs['photopressSlideshow'] );
 		$captions      = self::captionStyle( $attrs );
 
