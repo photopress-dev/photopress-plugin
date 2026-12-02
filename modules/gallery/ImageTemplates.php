@@ -440,11 +440,17 @@ class ImageTemplates {
 			unset( $gallery_attrs['photopressLayout'] );
 		}
 
-		// The classes the editor saves on the figure for these attributes.
-		$classes = [ 'wp-block-gallery', 'has-nested-images', isset( $attributes['columns'] ) ? 'columns-' . (int) $attributes['columns'] : 'columns-default' ];
+		// The classes the editor saves on the figure for these attributes:
+		// columns and cropping only in core's flex layout, as core's own.
+		$classes = [ 'wp-block-gallery', 'has-nested-images' ];
 
-		if ( $attributes['imageCrop'] ?? true ) {
-			$classes[] = 'is-cropped';
+		if ( 'flex' === gallery::layoutTypeOf( $attributes ) ) {
+
+			$classes[] = isset( $attributes['columns'] ) ? 'columns-' . (int) $attributes['columns'] : 'columns-default';
+
+			if ( $attributes['imageCrop'] ?? true ) {
+				$classes[] = 'is-cropped';
+			}
 		}
 
 		if ( ! empty( $attributes['align'] ) ) {

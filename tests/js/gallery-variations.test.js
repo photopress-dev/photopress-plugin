@@ -6,30 +6,92 @@ vi.mock( '@wordpress/blocks', () => ( {
 	registerBlockVariation: ( block, variation ) => registered.push( { block, ...variation } ),
 } ) );
 
-const { captionClassOf, captionStyleOf, childPagesSummaryOf, isImageArchiveTemplate, sourceFor, summaryOf, templateSlugOf } = await import( '../../src/variations/gallery-layouts' );
+const { applyFilters } = await import( '@wordpress/hooks' );
+const { captionClassOf, captionStyleOf, childPagesSummaryOf, isImageArchiveTemplate, layoutOf, sourceFor, summaryOf, templateSlugOf } = await import( '../../src/variations/gallery-layouts' );
 
 const variation = ( name ) => registered.find( ( v ) => v.name === name );
 
-test( 'each layout can be switched to, and back to the plain gallery', () => {
-	const switchable = registered.filter( ( v ) => v.block === 'core/gallery' && v.scope.includes( 'transform' ) ).map( ( v ) => v.name );
+/*
+ * WordPress 7.2's own gallery variations, as RC4 defines them
+ * (packages/block-library/src/gallery/variations.js).
+ */
+const isGalleryFlexLayout = ( layout ) => {
+	const type = layout && 'object' === typeof layout ? layout.type : undefined;
+	return 'string' !== typeof type || '' === type || 'flex' === type;
+};
+const CORE_72 = [
+	{ name: 'dynamic-gallery', title: 'Dynamic Gallery', attributes: { dynamicContent: { source: 'core/attached-media' } }, isActive: ( a ) => !! a.dynamicContent, scope: [] },
+	{ name: 'gallery-flex', title: 'Gallery', attributes: { layout: { type: 'flex' } }, isActive: ( a ) => isGalleryFlexLayout( a.layout ), scope: [ 'transform' ] },
+	{ name: 'gallery-grid', title: 'Gallery Grid', attributes: { layout: { type: 'grid' } }, isActive: ( a ) => a.layout?.type === 'grid', scope: [ 'transform' ] },
+];
 
-	expect( switchable ).toEqual( [ 'photopress-masonry', 'photopress-rows', 'photopress-mosaic', 'photopress-columns' ] );
-} );
+/**
+ * The gallery's variations in the editor's order: the block's own (as the
+ * registerBlockType filter leaves them), then those registered after.
+ *
+ * @param {Object[]} own The block's own, before the filter.
+ */
+const variationsWith = ( own ) => [
+	...applyFilters( 'blocks.registerBlockType', { attributes: {}, variations: own }, 'core/gallery' ).variations,
+	...registered.filter( ( v ) => v.block === 'core/gallery' ),
+];
 
-test( 'the plain gallery clears the layout, is active without one, and is not in the inserter', () => {
-	const plain = variation( 'photopress-columns' );
+/** The variation the editor names a block by: the first active, as getActiveBlockVariation(). */
+const activeOf = ( variations, attributes ) => variations.find( ( v ) => 'function' === typeof v.isActive && v.isActive( attributes, v.attributes ) )?.name;
 
+/** As the switcher applies a variation: its attributes merged over the block's. */
+const switchTo = ( attributes, v ) => ( { ...attributes, ...v.attributes } );
+
+test( 'before WordPress 7.2, each layout can be switched to, and back to the plain gallery', () => {
+	const variations = variationsWith( [] );
+	const switchable = variations.filter( ( v ) => v.scope.includes( 'transform' ) ).map( ( v ) => v.name );
+
+	expect( switchable ).toEqual( [ 'photopress-columns', 'photopress-masonry', 'photopress-rows', 'photopress-mosaic' ] );
+
+	const plain = variations[ 0 ];
 	expect( plain.scope ).toEqual( [ 'transform' ] );
-	expect( 'photopressLayout' in plain.attributes ).toBe( true );
-	expect( plain.attributes.photopressLayout ).toBeUndefined();
-
-	// As core applies a variation: its attributes merged over the block's.
-	const block = { photopressLayout: 'masonry', photopressSlideshow: true, columns: 3 };
-	expect( { ...block, ...plain.attributes } ).toEqual( { photopressLayout: undefined, photopressSlideshow: true, columns: 3 } );
-
+	expect( switchTo( { photopressLayout: 'masonry', layout: { type: 'flex' }, photopressSlideshow: true, columns: 3 }, plain ) )
+		.toEqual( { photopressLayout: undefined, layout: { type: 'flex' }, photopressSlideshow: true, columns: 3 } );
 	expect( plain.isActive( {} ) ).toBe( true );
 	expect( plain.isActive( { photopressLayout: 'rows' } ) ).toBe( false );
 } );
+
+test( 'on WordPress 7.2, core\'s Gallery is the way back, with no second one, and core\'s variations clear the PhotoPress layout', () => {
+	const variations = variationsWith( CORE_72 );
+	const switchable = variations.filter( ( v ) => v.scope.includes( 'transform' ) );
+
+	expect( switchable.map( ( v ) => v.title ) ).toEqual( [ 'Gallery', 'Gallery Grid', 'Masonry Gallery', 'Rows Gallery', 'Mosaic Gallery' ] );
+
+	const masonry = { photopressLayout: 'masonry', photopressColumnWidth: 250 };
+	expect( switchTo( masonry, switchable[ 1 ] ) ).toEqual( { photopressLayout: undefined, photopressColumnWidth: 250, layout: { type: 'grid' } } );
+
+	// Core's dynamic gallery is left as it is.
+	expect( variations.find( ( v ) => v.name === 'dynamic-gallery' ) ).toBe( CORE_72[ 0 ] );
+} );
+
+test( 'a gallery switched to a core layout is in core\'s, whatever PhotoPress layout it kept', () => {
+	expect( layoutOf( { photopressLayout: 'masonry' } ) ).toBe( 'masonry' );
+	expect( layoutOf( { photopressLayout: 'masonry', layout: { type: 'flex' } } ) ).toBe( 'masonry' );
+	expect( layoutOf( { photopressLayout: 'masonry', layout: { type: 'grid' } } ) ).toBe( null );
+	expect( layoutOf( { photopressLayout: 'masonry', layout: { type: 'some-future-layout' } } ) ).toBe( null );
+} );
+
+for ( const [ wordpress, own ] of [ [ '7.1', [] ], [ '7.2', CORE_72 ] ] ) {
+	test( `on WordPress ${ wordpress }, switching from any variation to any other names the block by the one chosen`, () => {
+		const variations = variationsWith( own );
+		const switchable = variations.filter( ( v ) => v.scope.includes( 'transform' ) );
+
+		for ( const from of [ { name: 'a plain gallery', attributes: {} }, ...switchable ] ) {
+			for ( const to of switchable ) {
+				const attributes = switchTo( switchTo( {}, from ), to );
+				const pp = to.attributes.photopressLayout;
+
+				expect( activeOf( variations, attributes ), `${ from.name } to ${ to.name }` ).toBe( to.name );
+				expect( layoutOf( attributes ) ?? undefined, `${ from.name } to ${ to.name }` ).toBe( pp );
+			}
+		}
+	} );
+}
 
 test( 'Taxonomy Gallery is inserted in Masonry, and only it is active for a query gallery, whatever its layout', () => {
 	const query = variation( 'photopress-taxonomy-gallery' );

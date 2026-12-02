@@ -61,6 +61,26 @@ final class ImageTemplatesTest extends TestCase {
 		$this->assertStringEndsWith( '<figcaption class="wp-element-caption">A caption</figcaption></figure>', $blocks[0]['innerBlocks'][1]['innerHTML'] );
 	}
 
+	public function test_a_gallery_in_a_core_grid_has_no_column_or_crop_classes(): void {
+
+		Functions\stubs( [
+			'wp_get_attachment_image_url' => static fn( $id, $size ) => "/up/$id-$size.jpg",
+			'wp_get_attachment_url'       => static fn( $id ) => "/up/$id.jpg",
+			'get_attachment_link'         => static fn( $id ) => "/image-$id/",
+			'get_post_meta'               => static fn( $id ) => '',
+			'wp_get_attachment_caption'   => static fn( $id ) => '',
+			'wp_kses_post'                => static fn( $html ) => $html,
+			'sanitize_html_class'         => static fn( $class ) => $class,
+		] );
+
+		$gallery = [ 'layout' => [ 'type' => 'grid', 'columnCount' => 4 ], 'columns' => 3, 'imageCrop' => true ];
+		$blocks  = ( new \WP_Block_Parser() )->parse( self::markup( [ 10 ], $gallery + [ 'photopressSource' => 'query' ] ) );
+
+		// As core renders one: columns and cropping are its flex layout's.
+		$this->assertSame( $gallery['layout'], $blocks[0]['attrs']['layout'] );
+		$this->assertStringStartsWith( '<figure class="wp-block-gallery has-nested-images">', $blocks[0]['innerHTML'] );
+	}
+
 	public function test_unknown_settings_fall_back_to_columns_linked_to_the_image_page(): void {
 
 		Functions\stubs( [

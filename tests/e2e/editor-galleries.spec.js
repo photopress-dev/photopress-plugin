@@ -91,6 +91,57 @@ test( 'the layout switched in the PhotoPress panel and by the block’s variatio
 	await expect( canvas( page ).locator( `[data-block="${ id }"]` ) ).not.toHaveClass( /photopress-layout/ );
 } );
 
+test( 'switching from any variation to any other, as the switcher does, names the block by the one chosen', async ( { page, made: fixtures } ) => {
+	await openEditor( page );
+	const id = await insertBlock( page, 'core/gallery', { linkTo: 'none' }, imageBlocks( fixtures.images.slice( 0, 2 ) ) );
+
+	// Every variation in the switcher, as this WordPress has them: core's own
+	// and PhotoPress's, so one added by either is covered.
+	const results = await page.evaluate( ( clientId ) => {
+		const { select, dispatch } = window.wp.data;
+		const switchable = select( 'core/blocks' ).getBlockVariations( 'core/gallery', 'transform' );
+		const out = [];
+
+		for ( const from of switchable ) {
+			for ( const to of switchable ) {
+				// As the switcher applies a variation: its attributes over the block's.
+				dispatch( 'core/block-editor' ).updateBlockAttributes( clientId, { ...from.attributes } );
+				dispatch( 'core/block-editor' ).updateBlockAttributes( clientId, { ...to.attributes } );
+				const attributes = select( 'core/block-editor' ).getBlockAttributes( clientId );
+				out.push( { from: from.name, to: to.name, active: select( 'core/blocks' ).getActiveBlockVariation( 'core/gallery', attributes )?.name } );
+			}
+		}
+
+		return out;
+	}, id );
+
+	expect( results.length ).toBeGreaterThan( 1 );
+	expect( results.filter( ( r ) => r.active !== r.to ) ).toEqual( [] );
+} );
+
+test( 'a Masonry Gallery switched to WordPress\'s Gallery Grid is a grid, in the editor and on the site', async ( { page, made: fixtures } ) => {
+	await openEditor( page );
+	const hasGrid = await page.evaluate( () => window.wp.blocks.getBlockVariations( 'core/gallery', 'transform' ).some( ( v ) => v.name === 'gallery-grid' ) );
+	test.skip( ! hasGrid, 'Gallery Grid is WordPress 7.2\'s' );
+
+	const id = await insertBlock( page, 'core/gallery', { photopressLayout: 'masonry', linkTo: 'none' }, imageBlocks( fixtures.images.slice( 0, 3 ) ) );
+	const sidebar = await selectBlock( page, id );
+	await sidebar.getByRole( 'button', { name: 'Transform to variation' } ).click();
+	await page.getByRole( 'menuitemradio', { name: /Gallery Grid/ } ).click();
+
+	expect( await attributesOf( page, id ) ).toMatchObject( { layout: { type: 'grid' } } );
+	expect( ( await attributesOf( page, id ) ).photopressLayout ).toBeUndefined();
+	await expect( canvas( page ).getByRole( 'document', { name: 'Block: Gallery Grid' } ) ).toHaveCount( 1 );
+	await expect( canvas( page ).locator( `[data-block="${ id }"]` ) ).not.toHaveClass( /photopress-layout/ );
+
+	const post = await save( page );
+	made.push( post.id );
+	await page.goto( post.link );
+	const gallery = page.locator( '.wp-block-gallery' );
+	await expect( gallery ).toHaveClass( /is-layout-grid/ );
+	await expect( gallery ).not.toHaveClass( /photopress-layout/ );
+} );
+
 test( 'Slideshow turned on in the PhotoPress panel is saved', async ( { page, made: fixtures } ) => {
 	await openEditor( page );
 	const id = await insertBlock( page, 'core/gallery', { photopressLayout: 'rows', linkTo: 'none' }, imageBlocks( fixtures.images.slice( 0, 3 ) ) );

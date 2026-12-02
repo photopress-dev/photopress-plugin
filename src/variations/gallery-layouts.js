@@ -37,6 +37,18 @@ export const LAYOUTS = {
 	mosaic: __( 'Mosaic' ),
 };
 
+/*
+ * The core layout (the gallery's layout.type) each PhotoPress layout is drawn
+ * on. A gallery is in a PhotoPress layout only while its core layout is this
+ * one: switched to another, such as WordPress 7.2's Gallery Grid, it is in
+ * core's. Keep in step with gallery::LAYOUT_TYPES in modules/gallery/gallery.php.
+ */
+export const LAYOUT_TYPES = {
+	masonry: 'flex',
+	rows: 'flex',
+	mosaic: 'flex',
+};
+
 // Keep in step with the attributes registered in modules/gallery/gallery.php.
 const ATTRIBUTES = {
 	photopressLayout: { type: 'string' },
@@ -93,8 +105,26 @@ export const captionClassOf = ( attributes ) => {
 	return 'theme' === style ? '' : `photopress-captions-${ style }`;
 };
 
-const layoutOf = ( attributes ) =>
-	LAYOUTS[ attributes.photopressLayout ] ? attributes.photopressLayout : null;
+/** A gallery's core layout type: flex when none is saved, as core renders it. */
+export const layoutTypeOf = ( attributes ) => {
+	const type = attributes.layout?.type;
+
+	return 'string' === typeof type && type ? type : 'flex';
+};
+
+/** A gallery's PhotoPress layout, or null: set, and drawn on the core layout it needs. */
+export const layoutOf = ( attributes ) => {
+	const layout = attributes.photopressLayout;
+
+	return LAYOUTS[ layout ] && LAYOUT_TYPES[ layout ] === layoutTypeOf( attributes ) ? layout : null;
+};
+
+/** The name of a gallery's layout, for the sentence saying what it shows. */
+const layoutNameOf = ( attributes ) =>
+	LAYOUTS[ layoutOf( attributes ) ] || ( 'grid' === layoutTypeOf( attributes ) ? __( 'Grid' ) : __( 'Default (columns)' ) );
+
+/** The attributes that put a gallery in a PhotoPress layout: it, and the core layout it needs. */
+export const layoutAttributes = ( layout ) => ( { photopressLayout: layout, layout: { type: LAYOUT_TYPES[ layout ] } } );
 
 /** A Taxonomy Gallery: its images are found when the page is viewed. */
 export const isTaxonomyGallery = ( attributes ) => [ 'archive', 'query' ].includes( attributes.photopressSource );
@@ -151,7 +181,7 @@ export function headingOf( attributes ) {
  * @param {Object} names      taxonomy (its name) and term (its name), when chosen.
  */
 export function summaryOf( attributes, names = {} ) {
-	const layout = LAYOUTS[ attributes.photopressLayout ] || __( 'Default (columns)' );
+	const layout = layoutNameOf( attributes );
 
 	if ( 'archive' === attributes.photopressSource ) {
 		/* translators: %s: a gallery layout, such as Masonry. */
@@ -171,15 +201,68 @@ export function summaryOf( attributes, names = {} ) {
 }
 
 /*
- * Register the attributes. Without this the editor drops them from the block
- * comment the next time the post is saved.
+ * WordPress's own gallery, in columns, for the variation switcher only: the
+ * way back from a PhotoPress layout before WordPress 7.2, whose gallery has
+ * no variation for it. Active when no PhotoPress layout is, with core's own
+ * title, icon and description, so a plain gallery shows as it did.
+ */
+export const PLAIN_GALLERY = {
+	name: 'photopress-columns',
+	title: __( 'Gallery' ),
+	description: __( 'Display multiple images in a rich gallery.' ),
+	icon: galleryIcon,
+	attributes: { photopressLayout: undefined },
+	isActive: ( attributes ) => ! layoutOf( attributes ) && ! isSourcedGallery( attributes ),
+	scope: [ 'transform' ],
+};
+
+/**
+ * The gallery's own variations, made to work with PhotoPress's.
+ *
+ * WordPress 7.2's gallery has a variation for each of its layouts (Gallery,
+ * Gallery Grid), each setting the core layout. The switcher applies only a
+ * variation's attributes, so each of these also clears the PhotoPress
+ * layout. The editor names a block by the first variation active, and the
+ * block's own come first, so none of these is active while a PhotoPress
+ * layout or source is. Without them, PLAIN_GALLERY is the way back.
+ *
+ * @param {Object[]} variations The block's own.
+ */
+export function withLayoutVariations( variations = [] ) {
+	let coreLayouts = false;
+
+	const adopted = variations.map( ( variation ) => {
+		if ( ! variation.attributes?.layout || 'function' !== typeof variation.isActive ) {
+			return variation;
+		}
+
+		coreLayouts = true;
+		const { isActive } = variation;
+
+		return {
+			...variation,
+			attributes: { ...variation.attributes, photopressLayout: undefined },
+			isActive: ( attributes, variationAttributes ) => ! layoutOf( attributes ) && ! isSourcedGallery( attributes ) && isActive( attributes, variationAttributes ),
+		};
+	} );
+
+	return coreLayouts ? adopted : [ ...adopted, PLAIN_GALLERY ];
+}
+
+/*
+ * Register the attributes, without which the editor drops them from the
+ * block comment the next time the post is saved, and fit core's variations.
  */
 addFilter( 'blocks.registerBlockType', 'photopress/gallery-layouts/attributes', ( settings, name ) => {
 	if ( ! isGallery( name ) ) {
 		return settings;
 	}
 
-	return { ...settings, attributes: { ...settings.attributes, ...ATTRIBUTES } };
+	return {
+		...settings,
+		attributes: { ...settings.attributes, ...ATTRIBUTES },
+		variations: withLayoutVariations( settings.variations ),
+	};
 } );
 
 Object.entries( LAYOUTS ).filter( ( [ layout ] ) => ENABLED.includes( layout ) ).forEach( ( [ layout, label ] ) => {
@@ -190,10 +273,10 @@ Object.entries( LAYOUTS ).filter( ( [ layout ] ) => ENABLED.includes( layout ) )
 		description: __( 'A PhotoPress gallery layout.' ),
 		icon: galleryIcon,
 		keywords: [ 'photopress', label.toLowerCase() ],
-		attributes: { photopressLayout: layout },
-		// Recognized by this attribute alone, so editing the CSS classes or
+		attributes: layoutAttributes( layout ),
+		// Recognized by its attributes alone, so editing the CSS classes or
 		// the block style cannot turn it back into a plain gallery.
-		isActive: ( attributes ) => layout === attributes.photopressLayout && ! isSourcedGallery( attributes ),
+		isActive: ( attributes ) => layout === layoutOf( attributes ) && ! isSourcedGallery( attributes ),
 		scope: [ 'inserter', 'transform' ],
 	} );
 } );
@@ -246,22 +329,6 @@ registerBlockVariation( 'core/gallery', {
 	scope: [ 'inserter' ],
 } );
 
-/*
- * WordPress's own gallery, in columns, for the variation switcher only: the
- * way back from a PhotoPress layout. The switcher lists registered
- * variations, and core's gallery is not one. Active when no layout is set,
- * with core's own title, icon and description, so a plain gallery shows as
- * it did.
- */
-registerBlockVariation( 'core/gallery', {
-	name: 'photopress-columns',
-	title: __( 'Gallery' ),
-	description: __( 'Display multiple images in a rich gallery.' ),
-	icon: galleryIcon,
-	attributes: { photopressLayout: undefined },
-	isActive: ( attributes ) => ! attributes.photopressLayout && ! isSourcedGallery( attributes ),
-	scope: [ 'transform' ],
-} );
 
 /*
  * Runs Masonry on the gallery in the editor canvas. Rendered next to the block
@@ -556,7 +623,7 @@ function TaxonomyGalleryEdit( { attributes, setAttributes } ) {
  * @param {Object|null} pages      total and shown (with an image), when known.
  */
 export function childPagesSummaryOf( attributes, pages = null ) {
-	const layout = LAYOUTS[ attributes.photopressLayout ] || __( 'Default (columns)' );
+	const layout = layoutNameOf( attributes );
 
 	if ( ! pages ) {
 		/* translators: %s: a gallery layout, such as Masonry. */
@@ -653,7 +720,7 @@ const withLayoutControls = createHigherOrderComponent( ( BlockEdit ) => ( props 
 								.filter( ( [ value ] ) => ENABLED.includes( value ) || value === layout )
 								.map( ( [ value, label ] ) => ( { value, label } ) ),
 						] }
-						onChange={ ( value ) => setAttributes( { photopressLayout: value || undefined } ) }
+						onChange={ ( value ) => setAttributes( value ? layoutAttributes( value ) : { photopressLayout: undefined } ) }
 					/>
 					{ layout === 'masonry' && (
 						<RangeControl
