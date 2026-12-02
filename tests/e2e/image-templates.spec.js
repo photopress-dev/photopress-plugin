@@ -12,7 +12,7 @@
  */
 const path = require( 'path' );
 const { test, expect } = require( './test' );
-const { wp, lastLine } = require( './wp' );
+const { wp, lastLine, dynamicGalleries } = require( './wp' );
 
 const KEY = 'photopress_core_gallery';
 const stamp = Date.now();
@@ -258,12 +258,17 @@ test( 'Child Pages Gallery shows the published child pages, by featured image or
 		await page.goto( `/?page_id=${ pages.parent }&preview=true` );
 
 		// A by its featured image, B by its gallery's, E by its dynamic
-		// gallery's; C a draft, D without either.
+		// gallery's; C a draft, D without either. Before WordPress 7.1 a
+		// dynamic gallery shows nothing, so E is left out too.
+		const dynamic = dynamicGalleries();
+		const shown = dynamic ? 3 : 2;
 		const gallery = page.locator( 'figure.wp-block-gallery#children' );
 		await expect( gallery ).toHaveClass( /photopress-layout-masonry/ );
 		const images = gallery.locator( 'img' );
-		await expect( images ).toHaveCount( 3 );
-		await expect( images.nth( 2 ) ).toHaveClass( new RegExp( `wp-image-${ attached }\\b` ) );
+		await expect( images ).toHaveCount( shown );
+		if ( dynamic ) {
+			await expect( images.nth( 2 ) ).toHaveClass( new RegExp( `wp-image-${ attached }\\b` ) );
+		}
 		await expect( images.nth( 0 ) ).toHaveClass( new RegExp( `wp-image-${ featured }\\b` ) );
 		await expect( images.nth( 1 ) ).toHaveClass( new RegExp( `wp-image-${ inGallery }\\b` ) );
 		await expect( images.nth( 0 ) ).toHaveAttribute( 'srcset', /\S/ );
@@ -277,7 +282,7 @@ test( 'Child Pages Gallery shows the published child pages, by featured image or
 		// The old block, not yet converted: a Child Pages Gallery in its 3
 		// columns, of the same pages.
 		const old = page.locator( 'figure.wp-block-gallery.columns-3' );
-		await expect( old.locator( 'img' ) ).toHaveCount( 3 );
+		await expect( old.locator( 'img' ) ).toHaveCount( shown );
 		await expect( old ).not.toContainText( `PP E2E child C ${ stamp }` );
 		await expect( old.locator( `img.wp-image-${ featured }` ) ).toHaveAttribute( 'srcset', /\S/ );
 		await expect( old.locator( 'a[target]' ) ).toHaveCount( 0 );

@@ -6,7 +6,7 @@
  */
 const { test, expect } = require( './test' );
 const { rest, file } = require( './rest' );
-const { wp, lastLine } = require( './wp' );
+const { wp, lastLine, dynamicGalleries } = require( './wp' );
 
 /**
  * The post's saved blocks, flattened, as WordPress parses them. That a copied
@@ -123,11 +123,14 @@ test( 'dynamic gallery: a new image is attached, a published one is not moved', 
 		expect( replaced.data.photopress_gallery ).toMatchObject( { mode: 'dynamic', added: false, code: 'photopress_gallery_reparent' } );
 		expect( replaced.data.post ).toBeFalsy();
 
-		// The page shows the attached images, in the gallery and the slideshow.
-		await page.goto( `/?page_id=${ post }&preview=true` );
-		const gallery = page.locator( 'figure.wp-block-gallery' );
-		await expect( gallery.locator( 'img' ) ).toHaveCount( 2 );
-		await expect( page.locator( '.photopress-gallery-slideshow__slide' ) ).toHaveCount( 2 );
+		// The page shows the attached images, in the gallery and the
+		// slideshow. Before WordPress 7.1 a dynamic gallery shows nothing.
+		if ( dynamicGalleries() ) {
+			await page.goto( `/?page_id=${ post }&preview=true` );
+			const gallery = page.locator( 'figure.wp-block-gallery' );
+			await expect( gallery.locator( 'img' ) ).toHaveCount( 2 );
+			await expect( page.locator( '.photopress-gallery-slideshow__slide' ) ).toHaveCount( 2 );
+		}
 	} finally {
 		for ( const id of uploaded ) {
 			await rest( page, { method: 'DELETE', route: `/wp/v2/media/${ id }?force=true` } );
