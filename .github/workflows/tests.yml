@@ -73,8 +73,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      # The beta or release candidate while there is one, the latest release
-      # and the one before (tests/e2e/ci/versions.py).
+      # The release candidate while there is one, the latest release and the
+      # one before (tests/e2e/ci/versions.py).
       matrix: ${{ fromJSON( needs.wordpress.outputs.matrix ) }}
     # One run at a time for each version. GitHub keeps one waiting job in a
     # group and cancels any other, so each version has its own.

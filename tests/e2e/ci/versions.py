@@ -3,7 +3,7 @@
 The WordPress versions the end-to-end tests run on in CI, as a GitHub Actions
 matrix (.github/workflows/tests.yml), from WordPress.org's update offers:
 
-  rc       The beta or release candidate, while there is one.
+  rc       The release candidate, while there is one (not a beta).
   current  The latest release.
   prior    The latest release of the branch before it.
 
@@ -11,6 +11,7 @@ Prints {"include": [{"role": ..., "version": ...}, ...]}. If WordPress.org
 cannot be reached, only the latest release, as "latest", so the tests still run.
 """
 import json
+import re
 import sys
 import urllib.request
 
@@ -28,7 +29,7 @@ def versions( offers ):
 	prior = next( ( o[ 'version' ] for o in offers if branch( o[ 'version' ] ) < branch( current ) ), None )
 
 	matrix = []
-	if development and branch( development ) > branch( current ):
+	if development and re.search( r'-RC\d+$', development, re.I ) and branch( development ) > branch( current ):
 		matrix.append( { 'role': 'rc', 'version': development } )
 	matrix.append( { 'role': 'current', 'version': current } )
 	if prior:
