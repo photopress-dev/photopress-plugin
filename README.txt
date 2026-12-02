@@ -6,8 +6,8 @@ Tags: photos, images, gallery, gallery block, masonry, meta-data, photopress, im
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 6.6
-Tested up to: 7.1
-Stable tag: 2.5.1
+Tested up to: 7.2
+Stable tag: 2.5.2
 
 Making WordPress work for photographers with beautiful image galleries, slideshows, meta-data tools, and more.
 
@@ -161,6 +161,11 @@ Every other taxonomy, added in the settings, gets pp_ and its singular name: pp_
 21. SEO tab: the sitemap in use, and unneeded archives turned off
 
 == Changelog ==
+
+= 2.5.2 =
+
+* Fixed gallery layouts with WordPress 7.2's Gallery and Gallery Grid variations.
+* Fixed image sizes and quality when the browser makes an upload's sizes (WordPress 7.2).
 
 = 2.5.1 =
 
