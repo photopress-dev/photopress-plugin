@@ -13,10 +13,7 @@
  * squares and corrected on the next pass.
  */
 
-import { ITEM_SELECTOR } from './masonry.js';
-
-const items = ( figure ) =>
-	Array.from( figure.children ).filter( ( el ) => el.matches( ITEM_SELECTOR ) );
+import { galleryItems as items } from './masonry.js';
 
 const ratioOf = ( item ) => parseFloat( item.style.getPropertyValue( '--pp-ar' ) ) || 1;
 
