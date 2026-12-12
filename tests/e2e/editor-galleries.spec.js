@@ -198,7 +198,11 @@ test( 'with Jetpack, which wraps every Video block in the editor, a gallery vide
 		await page.evaluate( async ( [ gallery, videoId ] ) => {
 			const media = await window.wp.data.resolveSelect( 'core' ).getMedia( videoId );
 			const { createBlock } = window.wp.blocks;
-			window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'core/video', { id: videoId, src: media.source_url } ), 1, gallery );
+			// A caption, as a Video block chosen or uploaded in the editor has one.
+			// Made in code without one, with Jetpack's Blocks module on, the
+			// video crashes the gallery: WordPress applies the gallery's image
+			// settings to it and reads its caption's length.
+			window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'core/video', { id: videoId, src: media.source_url, caption: '' } ), 1, gallery );
 		}, [ id, fixtures.video ] );
 
 		const block = canvas( page ).locator( `[data-block="${ id }"]` );
