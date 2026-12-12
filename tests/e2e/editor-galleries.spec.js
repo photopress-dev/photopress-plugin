@@ -211,7 +211,8 @@ test( 'with Jetpack, which wraps every Video block in the editor, a gallery vide
 			const video = await block.locator( 'figure.wp-block-video' ).boundingBox();
 			const image = await block.locator( 'figure.wp-block-image' ).last().boundingBox();
 			return Math.abs( video.width - image.width ) < 2 && Math.abs( video.y - image.y ) < 2;
-		} ).toBe( true );
+			// Jetpack hides the video while it shows its "Generating preview" first.
+		}, { timeout: 20000 } ).toBe( true );
 	} finally {
 		if ( ! wasActive ) {
 			wp( 'jetpack', 'module', 'deactivate', 'blocks' );
@@ -221,7 +222,7 @@ test( 'with Jetpack, which wraps every Video block in the editor, a gallery vide
 
 test( 'the gallery\'s Add button keeps a video already in the gallery', async ( { page, made: fixtures } ) => {
 	await openEditor( page );
-	const [ first, second, added ] = fixtures.images;
+	const [ first, second ] = fixtures.images;
 	const id = await insertBlock( page, 'core/gallery', { linkTo: 'none' }, imageBlocks( [ first, second ] ) );
 
 	await page.evaluate( async ( [ gallery, videoId ] ) => {
@@ -233,10 +234,14 @@ test( 'the gallery\'s Add button keeps a video already in the gallery', async ( 
 
 	// Add, then the Media Library: the window opens on the library, with the
 	// gallery's items chosen. An image is added to them, and the gallery updated.
+	// The library lists the newest images first, a page at a time, without the
+	// gallery's own: the first one shown is added.
 	await page.getByRole( 'button', { name: 'Add', exact: true } ).click();
 	await page.getByRole( 'menuitem', { name: 'Open Media Library' } ).click();
 	const modal = page.locator( '.media-modal' ).filter( { visible: true } );
-	await modal.locator( `li.attachment[data-id="${ added }"]` ).click();
+	const choice = modal.locator( 'li.attachment' ).first();
+	const added = Number( await choice.getAttribute( 'data-id' ) );
+	await choice.click();
 	await modal.getByRole( 'button', { name: 'Add to gallery' } ).click();
 	await modal.getByRole( 'button', { name: 'Update gallery' } ).click();
 
