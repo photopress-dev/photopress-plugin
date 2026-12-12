@@ -3,6 +3,7 @@
  */
 import { InspectorControls, store as blockEditorStore, useBlockProps } from '@wordpress/block-editor';
 import { Notice, PanelBody, Placeholder, RangeControl, SelectControl, ToggleControl } from '@wordpress/components';
+import { store as coreStore } from '@wordpress/core-data';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -14,7 +15,9 @@ import { gallery as galleryIcon } from '@wordpress/icons';
 import metadata from '../../../modules/gallery/blocks/gallery-slideshow/block.json';
 
 /**
- * Every core/gallery on the page, in order, with its anchor and images.
+ * Every core/gallery on the page, in order, with its anchor and images. A
+ * video in a gallery counts as one of its images: the slideshow shows it as
+ * a slide, with its poster.
  */
 export function findGalleries( blocks, found = [] ) {
 	blocks.forEach( ( block ) => {
@@ -22,7 +25,7 @@ export function findGalleries( blocks, found = [] ) {
 			found.push( {
 				clientId: block.clientId,
 				anchor: block.attributes.anchor || '',
-				images: block.innerBlocks.filter( ( b ) => b.name === 'core/image' && b.attributes.id ),
+				images: block.innerBlocks.filter( ( b ) => ( b.name === 'core/image' && b.attributes.id ) || ( b.name === 'core/video' && b.attributes.src ) ),
 			} );
 		}
 		findGalleries( block.innerBlocks || [], found );
@@ -92,14 +95,37 @@ export default function Edit( { attributes, setAttributes } ) {
 		} ) ),
 	];
 
+	// Videos without a poster show their featured image, as on the site
+	// (GallerySlideshow::videoSlide()), by video ID.
+	const featured = useSelect( ( select ) => {
+		const found = {};
+
+		( source?.images || [] ).forEach( ( block ) => {
+			const { id, poster } = block.attributes;
+			if ( block.name !== 'core/video' || poster || ! id ) {
+				return;
+			}
+			const video = select( coreStore ).getMedia( id, { context: 'view' } );
+			const image = video?.featured_media ? select( coreStore ).getMedia( video.featured_media, { context: 'view' } ) : undefined;
+			if ( image ) {
+				found[ id ] = image.media_details?.sizes?.large?.source_url || image.source_url;
+			}
+		} );
+
+		return found;
+	}, [ source ] );
+
 	const first = source && source.images[ 0 ];
+	// A video shows its poster, or its featured image, or a blank frame.
+	const srcOf = ( block ) => ( block.name === 'core/video' ? block.attributes.poster || featured[ block.attributes.id ] : block.attributes.url ) || undefined;
 
 	let preview;
 	if ( first ) {
 		preview = (
 			<div className="photopress-gallery-slideshow__track">
-				<figure className="photopress-gallery-slideshow__slide is-current">
-					<img className="photopress-gallery-slideshow__image" src={ first.attributes.url } alt={ first.attributes.alt || '' } />
+				<figure className={ `photopress-gallery-slideshow__slide is-current${ first.name === 'core/video' ? ' is-video' : '' }` }>
+					<img className="photopress-gallery-slideshow__image" src={ srcOf( first ) } alt={ first.attributes.alt || '' } />
+					{ first.name === 'core/video' && <span className="photopress-gallery-slideshow__play" aria-hidden="true" /> }
 					{ showCaptions && first.attributes.caption && (
 						<figcaption className="photopress-gallery-slideshow__caption wp-element-caption">
 							{ String( first.attributes.caption ).replace( /<[^>]+>/g, '' ) }
@@ -115,8 +141,8 @@ export default function Edit( { attributes, setAttributes } ) {
 					{ preview }
 					<div className="photopress-gallery-slideshow__thumbnails">
 						{ source.images.map( ( image, i ) => (
-							<span key={ image.clientId } className={ `photopress-gallery-slideshow__thumbnail${ i ? '' : ' is-current' }` }>
-								<img src={ image.attributes.url } alt="" />
+							<span key={ image.clientId } className={ `photopress-gallery-slideshow__thumbnail${ i ? '' : ' is-current' }${ image.name === 'core/video' ? ' is-video' : '' }` }>
+								<img src={ srcOf( image ) } alt="" />
 							</span>
 						) ) }
 					</div>

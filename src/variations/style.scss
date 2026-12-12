@@ -417,3 +417,124 @@ $gap: var(--wp--style--unstable-gallery-gap, 16px);
 		opacity: 0.75;
 	}
 }
+
+// Videos in a gallery (allowed by src/variations/gallery-video.js). Core's
+// gallery CSS sizes only figure.wp-block-image, so a video gets the same
+// rules here: the same width per column count, cropped to the row when
+// "Crop images to fit" is on, and placed by the PhotoPress layouts as an
+// image of its shape (--pp-ar, from modules/gallery/gallery.php). As core's
+// rules, the column widths are for its flex layout only: in a grid layout
+// (WordPress 7.2's Gallery Grid) the grid sizes every item.
+$video: "figure.wp-block-video:not(#individual-image):not(#individual-image):not(#individual-image)";
+
+.wp-block-gallery.has-nested-images #{$video} {
+	margin: 0;
+
+	video {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+}
+
+.wp-block-gallery.has-nested-images.is-layout-flex {
+
+	#{$video} {
+		display: flex;
+		flex-direction: column;
+		flex-grow: 1;
+		justify-content: center;
+		position: relative;
+		box-sizing: border-box;
+		max-width: 100%;
+		width: calc(50% - #{$gap} / 2);
+	}
+
+	&.columns-1 #{$video} {
+		width: 100%;
+	}
+
+	&:not(.is-cropped) #{$video} {
+		margin-bottom: auto;
+	}
+
+	&.is-cropped #{$video} video {
+		flex: 1 0 0%;
+		height: 100%;
+		object-fit: cover;
+	}
+}
+
+@media (min-width: 600px) {
+	.wp-block-gallery.has-nested-images.is-layout-flex {
+		&.columns-3 #{$video},
+		&.columns-default #{$video} {
+			width: calc(33.3333% - #{$gap} * 0.6667);
+		}
+		&.columns-4 #{$video} {
+			width: calc(25% - #{$gap} * 0.75);
+		}
+		&.columns-5 #{$video} {
+			width: calc(20% - #{$gap} * 0.8);
+		}
+		&.columns-6 #{$video} {
+			width: calc(16.6667% - #{$gap} * 0.8333);
+		}
+		&.columns-7 #{$video} {
+			width: calc(14.2857% - #{$gap} * 0.8571);
+		}
+		&.columns-8 #{$video} {
+			width: calc(12.5% - #{$gap} * 0.875);
+		}
+	}
+}
+
+.wp-block-gallery.has-nested-images.photopress-layout-masonry {
+
+	#{$video} {
+		width: var(--pp-column-width, 300px);
+		margin: 0 0 $gap;
+		translate: var(--pp-masonry-offset, 0) 0;
+	}
+
+	// Its height is known before the file loads, as an image's is.
+	#{$video} video {
+		height: auto;
+		flex: none;
+		aspect-ratio: var(--pp-ar, auto);
+		object-fit: initial;
+	}
+}
+
+.wp-block-gallery.has-nested-images.photopress-layout-rows,
+.wp-block-gallery.has-nested-images.photopress-layout-mosaic {
+
+	#{$video} {
+		width: auto;
+		height: var(--pp-row-height, 300px);
+		flex-grow: 0;
+	}
+
+	#{$video} video {
+		height: 100%;
+		flex: none;
+		object-fit: cover;
+	}
+}
+
+.wp-block-gallery.has-nested-images.photopress-layout-rows #{$video} video {
+	width: calc(var(--pp-ar, 1.7778) * var(--pp-row-height, 300px));
+	max-width: 100%;
+}
+
+.wp-block-gallery.has-nested-images.photopress-layout-mosaic {
+
+	#{$video} {
+		flex: var(--pp-ar, 1) 1 calc(var(--pp-ar, 1) * var(--pp-row-height, 300px));
+	}
+
+	#{$video} video {
+		width: 100%;
+		min-height: 0;
+	}
+}

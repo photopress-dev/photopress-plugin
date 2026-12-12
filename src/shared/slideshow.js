@@ -11,6 +11,10 @@
  * image in the source gallery (data-gallery) shows that image here, scrolls
  * to the slideshow and offers a way back.
  *
+ * A slide for a video (is-video, data-video) shows its poster with a play
+ * button; a press plays the video in the poster's place, and a change of
+ * slide pauses it.
+ *
  * Each change of slide is announced on the root as a
  * photopress-slideshow-change event, with the slide's index in its detail.
  */
@@ -19,6 +23,7 @@ import { pressNavigation } from './press-navigation';
 
 const SLIDE = '.photopress-gallery-slideshow__slide';
 const THUMBNAILS = '.photopress-gallery-slideshow__thumbnails';
+const PLAY = '.photopress-gallery-slideshow__play';
 
 /**
  * Scrolls el to the top of the window at once, even where the theme sets
@@ -118,6 +123,19 @@ export function createSlideshow( root ) {
 		}
 	};
 
+	// A video is shown at the width its poster is shown at. The poster has
+	// the video's size and shape when WordPress knows them
+	// (GallerySlideshow::videoSlide()); otherwise the video's own size, from
+	// its file, could differ from the poster's.
+	const fitVideo = ( video ) => {
+		const poster = video.closest( SLIDE ).querySelector( 'img' );
+		const width = poster ? Math.floor( shownWidth( poster ) ) : 0;
+
+		if ( width > 0 && Number.isFinite( width ) ) {
+			video.style.width = `${ width }px`;
+		}
+	};
+
 	// Gives a slide its real image; slides beyond the first are rendered
 	// with a placeholder so the page does not load every image at once.
 	const load = ( i ) => {
@@ -178,6 +196,7 @@ export function createSlideshow( root ) {
 		const from = slides[ index ];
 		const to = slides[ next ];
 
+		from.querySelector( 'video' )?.pause();
 
 		if ( instant || reducedMotion ) {
 			root.classList.add( 'is-instant' );
@@ -219,6 +238,47 @@ export function createSlideshow( root ) {
 		changed( 'smooth' );
 	}
 
+	// A video slide's video, made on the first press of its play button: the
+	// poster's size, shape and place, the poster hidden behind it. Started
+	// from the press, so it may play with sound.
+	function play( slide ) {
+		let video = slide.querySelector( 'video' );
+
+		if ( ! video ) {
+			const poster = slide.querySelector( 'img' );
+
+			video = doc.createElement( 'video' );
+			video.className = 'photopress-gallery-slideshow__image photopress-gallery-slideshow__video';
+			video.src = slide.dataset.video;
+			video.controls = true;
+			video.playsInline = true;
+			video.preload = 'auto';
+			if ( poster ) {
+				video.width = Number( poster.getAttribute( 'width' ) ) || 0;
+				video.height = Number( poster.getAttribute( 'height' ) ) || 0;
+				video.style.aspectRatio = poster.style.aspectRatio;
+				video.poster = poster.currentSrc || poster.getAttribute( 'src' );
+				video.setAttribute( 'aria-label', poster.alt );
+				poster.hidden = true;
+			}
+			slide.querySelector( PLAY )?.remove();
+			slide.prepend( video );
+			fitVideo( video );
+			video.focus( { preventScroll: true } );
+		}
+
+		video.play()?.catch?.( () => {} );
+	}
+
+	on( root, 'click', ( event ) => {
+		const button = event.target.closest( PLAY );
+		if ( button ) {
+			event.preventDefault();
+			event.stopPropagation();
+			play( button.closest( SLIDE ) );
+		}
+	} );
+
 	// Wrapping from the last image to the first, or back, is instant.
 	const next = () => show( index + 1, { direction: 1, instant: index === count - 1 } );
 	const prev = () => show( index - 1, { direction: -1, instant: index === 0 } );
@@ -254,7 +314,7 @@ export function createSlideshow( root ) {
 
 			const button = doc.createElement( 'button' );
 			button.type = 'button';
-			button.className = 'photopress-gallery-slideshow__thumbnail';
+			button.className = 'photopress-gallery-slideshow__thumbnail' + ( slide.classList.contains( 'is-video' ) ? ' is-video' : '' );
 			button.dataset.position = String( i );
 			// Named by its image, or else by its place.
 			button.setAttribute( 'aria-label', source.alt || `${ i + 1 } / ${ count }` );
@@ -303,8 +363,12 @@ export function createSlideshow( root ) {
 			frame = view.requestAnimationFrame( () => {
 				slides.forEach( ( slide ) => {
 					const img = slide.querySelector( 'img' );
+					const video = slide.querySelector( 'video' );
 					if ( img && ! img.dataset.src ) {
 						fit( img );
+					}
+					if ( video ) {
+						fitVideo( video );
 					}
 				} );
 			} );
@@ -319,9 +383,15 @@ export function createSlideshow( root ) {
 	// Keyboard and touch use the buttons; the mouse navigates on press.
 	on( root.querySelector( '.photopress-gallery-slideshow__next' ), 'click', next );
 	on( root.querySelector( '.photopress-gallery-slideshow__prev' ), 'click', prev );
-	cleanup.push( pressNavigation( root, { prev, next, ignore: `a, .photopress-gallery-slideshow__return, ${ THUMBNAILS }` } ) );
+	// A video takes a mouse press for its controls, but a swipe across it
+	// still changes slides.
+	cleanup.push( pressNavigation( root, { prev, next, ignore: `a, .photopress-gallery-slideshow__return, ${ THUMBNAILS }, ${ PLAY }, video`, swipeOver: 'video' } ) );
 
 	on( root, 'keydown', ( event ) => {
+		// The arrow keys of a focused video seek it.
+		if ( event.target.closest?.( 'video' ) ) {
+			return;
+		}
 		if ( event.key === 'ArrowRight' ) {
 			event.preventDefault();
 			next();
@@ -340,9 +410,10 @@ export function createSlideshow( root ) {
 		let timer = null;
 		let hovered = false;
 		let focused = false;
+		let playing = false;
 
 		const start = () => {
-			if ( ! timer && ! hovered && ! focused && ! doc.hidden ) {
+			if ( ! timer && ! hovered && ! focused && ! playing && ! doc.hidden ) {
 				timer = view.setInterval( next, delay );
 			}
 		};
@@ -374,6 +445,16 @@ export function createSlideshow( root ) {
 			start();
 		} );
 		on( doc, 'visibilitychange', () => ( doc.hidden ? stop() : start() ) );
+		// A video holds the slideshow while it plays. Media events do not
+		// bubble, so they are caught on the way down.
+		on( root, 'play', () => {
+			playing = true;
+			stop();
+		}, { capture: true } );
+		[ 'pause', 'ended' ].forEach( ( type ) => on( root, type, () => {
+			playing = false;
+			start();
+		}, { capture: true } ) );
 		cleanup.push( stop );
 		start();
 	}

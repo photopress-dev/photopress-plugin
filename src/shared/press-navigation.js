@@ -23,9 +23,11 @@ const PATHS = {
  * @param {Function}    options.next   Goes forward one slide.
  * @param {string}      [options.ignore] Selector of controls inside `area` that
  *                                     keep their own behavior and the normal cursor.
+ * @param {string}      [options.swipeOver] Selector of ignored elements that a
+ *                                     touch may still start a swipe on.
  * @return {Function} Removes the handlers and the cursor.
  */
-export function pressNavigation( area, { prev, next, ignore = '' } ) {
+export function pressNavigation( area, { prev, next, ignore = '', swipeOver = '' } ) {
 	const doc = area.ownerDocument;
 	const view = doc.defaultView;
 	const cleanup = [];
@@ -99,7 +101,7 @@ export function pressNavigation( area, { prev, next, ignore = '' } ) {
 	let swipeStart = null;
 
 	on( area, 'pointerdown', ( event ) => {
-		if ( ignored( event ) ) {
+		if ( ignored( event ) && ! ( event.pointerType !== 'mouse' && swipeOver && event.target.closest( swipeOver ) ) ) {
 			return;
 		}
 
@@ -137,7 +139,7 @@ export function pressNavigation( area, { prev, next, ignore = '' } ) {
 			swallowClick = true;
 			view.setTimeout( () => ( swallowClick = false ), 400 );
 			( dx < 0 ? next : prev )();
-		} else if ( Math.abs( dx ) < 10 && Math.abs( dy ) < 10 ) {
+		} else if ( Math.abs( dx ) < 10 && Math.abs( dy ) < 10 && ! ( swipeOver && event.target.closest( swipeOver ) ) ) {
 			// A tap: the chevron for a moment, the way it went.
 			showCursor( event );
 			view.clearTimeout( tapTimer );

@@ -113,6 +113,7 @@ class gallery extends photopress_module {
 		add_filter( 'render_block_core/gallery', [ $this, 'renderGalleryLayout' ], 10, 3 );
 		add_action( 'init', [ self::class, 'loadStylesheetWithGallery' ] );
 		add_filter( 'render_block_core/gallery', [ GallerySlideshow::class, 'hideSourceGallery' ], 10, 2 );
+		add_filter( 'render_block_core/gallery', [ GallerySlideshow::class, 'addVideoPosters' ], 10, 2 );
 	}
 
 	/**
@@ -365,9 +366,29 @@ class gallery extends photopress_module {
 
 		// The slideshow opens on a click on .photopress-gallery-item, reads the
 		// slide position from the clicked image, and finds items by data-id.
+		// Videos are not items of the slideshow: they play where they are.
 		$position = 0;
+		$videos   = self::videoIdsOf( $block['innerBlocks'] ?? [] );
 
-		while ( ( $layout || $slideshow ) && $p->next_tag( [ 'tag_name' => 'figure', 'class_name' => 'wp-block-image' ] ) ) {
+		while ( ( $layout || $slideshow ) && $p->next_tag( 'figure' ) ) {
+
+			if ( $p->has_class( 'wp-block-video' ) ) {
+
+				// Mosaic and masonry size a video by the shape of its file.
+				$ratio = self::videoRatio( (int) array_shift( $videos ) );
+
+				if ( $layout && $ratio ) {
+					$item_style = rtrim( trim( (string) $p->get_attribute( 'style' ) ), ';' );
+					$ratio_var  = sprintf( '--pp-ar:%.4F', $ratio );
+					$p->set_attribute( 'style', $item_style ? $item_style . ';' . $ratio_var : $ratio_var );
+				}
+
+				continue;
+			}
+
+			if ( ! $p->has_class( 'wp-block-image' ) ) {
+				continue;
+			}
 
 			$p->set_bookmark( 'item' );
 			$p->add_class( 'photopress-gallery-item' );
@@ -534,6 +555,37 @@ class gallery extends photopress_module {
 	 * mosaic out identically. Falls back to the metadata module's
 	 * data-aspectratio, which is rounded to two places.
 	 */
+	/**
+	 * Attachment ids of a gallery's videos, in order; 0 for a video with no
+	 * attachment (one linked by URL).
+	 *
+	 * @param array $blocks The gallery's inner blocks.
+	 * @return int[]
+	 */
+	public static function videoIdsOf( array $blocks ) {
+
+		$ids = [];
+
+		foreach ( $blocks as $block ) {
+			if ( 'core/video' === ( $block['blockName'] ?? '' ) ) {
+				$ids[] = (int) ( $block['attrs']['id'] ?? 0 );
+			}
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * A video attachment's width over height, from the size WordPress read
+	 * from its file on upload; 0 if unknown.
+	 */
+	public static function videoRatio( $id ) {
+
+		$meta = $id ? wp_get_attachment_metadata( $id ) : false;
+
+		return ( ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) ? $meta['width'] / $meta['height'] : 0;
+	}
+
 	private function aspectRatio( WP_HTML_Tag_Processor $p ) {
 
 		$id = (int) $p->get_attribute( 'data-id' );

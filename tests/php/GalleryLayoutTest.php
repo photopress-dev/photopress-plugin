@@ -288,4 +288,32 @@ final class GalleryLayoutTest extends TestCase {
 		gallery::primeGalleryImages( [ 'blockName' => 'core/gallery', 'attrs' => [ 'photopressLayout' => 'mosaic' ], 'innerBlocks' => $inner ] );
 		$this->assertSame( [ 10, 10, 11, 11 ], $looked_up, 'posts and metadata of both' );
 	}
+
+	public function test_a_video_in_a_layout_gets_the_shape_of_its_file_and_is_not_a_slideshow_item(): void {
+
+		Functions\when( 'wp_get_attachment_metadata' )->alias( static fn( $id ) => 30 === $id ? [ 'width' => 1280, 'height' => 720 ] : false );
+
+		$html  = str_replace( '<figure class="wp-block-image size-large"><img src="b.jpg"', '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure><figure class="wp-block-image size-large"><img src="b.jpg"', self::GALLERY );
+		$block = [
+			'blockName'   => 'core/gallery',
+			'attrs'       => [ 'photopressLayout' => 'rows' ],
+			'innerBlocks' => [
+				[ 'blockName' => 'core/image', 'attrs' => [ 'id' => 10 ] ],
+				[ 'blockName' => 'core/video', 'attrs' => [ 'id' => 30 ] ],
+				[ 'blockName' => 'core/image', 'attrs' => [ 'id' => 11 ] ],
+			],
+		];
+
+		$module   = ( new \ReflectionClass( gallery::class ) )->newInstanceWithoutConstructor();
+		$instance = (object) [ 'attributes' => [ 'photopressLayout' => 'rows', 'photopressColumnWidth' => 300, 'photopressRowHeight' => 300, 'photopressSlideshow' => true ] ];
+		$p        = new \WP_HTML_Tag_Processor( $module->renderGalleryLayout( $html, $block, $instance ) );
+
+		$p->next_tag( [ 'class_name' => 'wp-block-video' ] );
+		$this->assertSame( '--pp-ar:1.7778', $p->get_attribute( 'style' ) );
+		$this->assertFalse( (bool) $p->has_class( 'photopress-gallery-item' ) );
+
+		// The images around it keep their places in the slideshow.
+		$p->next_tag( [ 'class_name' => 'wp-block-image' ] );
+		$this->assertSame( '1', $p->get_attribute( 'data-position' ) );
+	}
 }

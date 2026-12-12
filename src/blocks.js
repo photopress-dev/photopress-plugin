@@ -22,6 +22,7 @@ import * as searchSummary from './blocks/search-summary/index.js';
 import * as imageFilters from './blocks/image-filters/index.js';
 import * as imageFilter from './blocks/image-filter/index.js';
 import './variations/gallery-layouts.js';
+import './variations/gallery-video.js';
 
 
 
