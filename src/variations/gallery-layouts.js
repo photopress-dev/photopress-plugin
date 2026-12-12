@@ -25,7 +25,7 @@ import { gallery as galleryIcon } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
-import { createMasonry } from '../shared/gallery-layout/masonry.js';
+import { createMasonry, galleryItems } from '../shared/gallery-layout/masonry.js';
 import { justify, release } from '../shared/gallery-layout/justify.js';
 import { keepSettingHidden } from './hidden-setting.js';
 import { CAPTION_STYLES } from '../shared/caption-styles.js';
@@ -368,6 +368,8 @@ function MasonryPreview( { clientId, columnWidth, gap } ) {
 		const observeChildren = () => {
 			resizes.observe( figure.parentNode );
 			Array.from( figure.children ).forEach( ( el ) => resizes.observe( el ) );
+			// A wrapped item (galleryItems) has no box of its own to observe.
+			galleryItems( figure ).forEach( ( el ) => resizes.observe( el ) );
 		};
 		const mutations = new view.MutationObserver( () => {
 			observeChildren();

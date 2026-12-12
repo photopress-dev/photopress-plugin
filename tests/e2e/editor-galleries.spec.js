@@ -5,7 +5,8 @@
  * the site. Runs only with PP_E2E_EDITOR=1 (editor.js).
  */
 const { test, expect } = require( './test' );
-const { editorOnly, openEditor, canvas, insertBlock, imageBlocks, selectBlock, attributesOf, save, savedContent, deletePosts, openPanel, invalidBlocks } = require( './editor' );
+const { editorOnly, openEditor, canvas, insertBlock, imageBlocks, selectBlock, attributesOf, save, savedContent, deletePosts, openPanel, invalidBlocks, blocks } = require( './editor' );
+const { wp, lastLine } = require( './wp' );
 
 test.describe.configure( { mode: 'serial' } );
 test.beforeEach( editorOnly );
@@ -182,4 +183,79 @@ test( 'a Video block may go in a gallery, beside its images, and its slideshow s
 	const slides = page.locator( '.wp-block-photopress-gallery-slideshow .photopress-gallery-slideshow__slide' );
 	await expect( slides ).toHaveCount( 3 );
 	await expect( slides.nth( 1 ) ).toHaveClass( /is-video/ );
+} );
+
+test( 'with Jetpack, which wraps every Video block in the editor, a gallery video is as wide as the images and on their row', async ( { page, made: fixtures } ) => {
+	// Jetpack's editor code loads when its Blocks module is on, as it is on a
+	// connected site; its VideoPress part wraps every Video block in a div.
+	const wasActive = '1' === lastLine( wp( 'eval', "echo (int) Jetpack::is_module_active( 'blocks' );" ) );
+	wp( 'jetpack', 'module', 'activate', 'blocks' );
+
+	try {
+		await openEditor( page );
+		const id = await insertBlock( page, 'core/gallery', { linkTo: 'none', columns: 4 }, imageBlocks( fixtures.images.slice( 0, 3 ) ) );
+
+		await page.evaluate( async ( [ gallery, videoId ] ) => {
+			const media = await window.wp.data.resolveSelect( 'core' ).getMedia( videoId );
+			const { createBlock } = window.wp.blocks;
+			// A caption, as a Video block chosen or uploaded in the editor has one.
+			// Made in code without one, with Jetpack's Blocks module on, the
+			// video crashes the gallery: WordPress applies the gallery's image
+			// settings to it and reads its caption's length.
+			window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'core/video', { id: videoId, src: media.source_url, caption: '' } ), 1, gallery );
+		}, [ id, fixtures.video ] );
+
+		const block = canvas( page ).locator( `[data-block="${ id }"]` );
+
+		// Jetpack's wrapper is there: the video is not one of the gallery's own children.
+		await expect( block.locator( ':scope > div > figure.wp-block-video' ) ).toHaveCount( 1 );
+
+		// Four columns, four items: one row, the video as wide as the images.
+		await expect.poll( async () => {
+			const video = await block.locator( 'figure.wp-block-video' ).boundingBox();
+			const image = await block.locator( 'figure.wp-block-image' ).last().boundingBox();
+			return Math.abs( video.width - image.width ) < 2 && Math.abs( video.y - image.y ) < 2;
+			// Jetpack hides the video while it shows its "Generating preview" first.
+		}, { timeout: 20000 } ).toBe( true );
+	} finally {
+		if ( ! wasActive ) {
+			wp( 'jetpack', 'module', 'deactivate', 'blocks' );
+		}
+	}
+} );
+
+test( 'the gallery\'s Add button keeps a video already in the gallery', async ( { page, made: fixtures } ) => {
+	await openEditor( page );
+	const [ first, second ] = fixtures.images;
+	const id = await insertBlock( page, 'core/gallery', { linkTo: 'none' }, imageBlocks( [ first, second ] ) );
+
+	await page.evaluate( async ( [ gallery, videoId ] ) => {
+		const media = await window.wp.data.resolveSelect( 'core' ).getMedia( videoId );
+		const { createBlock } = window.wp.blocks;
+		window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'core/video', { id: videoId, src: media.source_url } ), 1, gallery );
+	}, [ id, fixtures.video ] );
+	await selectBlock( page, id );
+
+	// Add, then the Media Library: the window opens on the library, with the
+	// gallery's items chosen. An image is added to them, and the gallery updated.
+	// The library lists the newest images first, a page at a time, without the
+	// gallery's own: the first one shown is added.
+	await page.getByRole( 'button', { name: 'Add', exact: true } ).click();
+	await page.getByRole( 'menuitem', { name: 'Open Media Library' } ).click();
+	const modal = page.locator( '.media-modal' ).filter( { visible: true } );
+	// It opens on Upload files.
+	await modal.getByRole( 'tab', { name: 'Media Library' } ).click();
+	const choice = modal.locator( 'li.attachment' ).first();
+	const added = Number( await choice.getAttribute( 'data-id' ) );
+	await choice.click();
+	await modal.getByRole( 'button', { name: 'Add to gallery' } ).click();
+	await modal.getByRole( 'button', { name: 'Update gallery' } ).click();
+
+	const items = async () => ( await blocks( page ) ).find( ( b ) => b.clientId === id ).innerBlocks.map( ( b ) => [ b.name, b.attributes.id ] );
+	await expect.poll( items ).toEqual( [
+		[ 'core/image', first ],
+		[ 'core/video', fixtures.video ],
+		[ 'core/image', second ],
+		[ 'core/image', added ],
+	] );
 } );

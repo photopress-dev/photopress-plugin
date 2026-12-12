@@ -3,7 +3,7 @@ import { test, expect, afterEach, vi } from 'vitest';
 /**
  * Internal dependencies
  */
-import { createMasonry } from '../../src/shared/gallery-layout/masonry';
+import { createMasonry, galleryItems } from '../../src/shared/gallery-layout/masonry';
 
 /**
  * A gallery of the given width and gap, with one image of each height and a
@@ -108,4 +108,47 @@ test( 'destroy undoes the layout', () => {
 	expect( figure.style.height ).toBe( '' );
 	expect( figure.style.getPropertyValue( '--pp-masonry-offset' ) ).toBe( '' );
 	expect( figure.querySelector( 'figcaption' ).style.position ).toBe( '' );
+} );
+
+/*
+ * In the editor Jetpack wraps every Video block in a div, with a second div
+ * beside it for its upload progress, hidden once the video is ready.
+ */
+function wrapLikeJetpack( item ) {
+	const progress = document.createElement( 'div' );
+	progress.className = 'videopress-block-hide';
+	progress.appendChild( document.createElement( 'span' ) );
+
+	const wrapper = document.createElement( 'div' );
+	item.replaceWith( progress, wrapper );
+	wrapper.appendChild( item );
+
+	return wrapper;
+}
+
+test( 'galleryItems: an item wrapped in another element is the gallery\'s own, in its place', () => {
+	const figure = gallery( [ 100, 100, 100 ] );
+	const [ first, second, third ] = figure.querySelectorAll( '.wp-block-image' );
+	second.className = 'wp-block-video';
+	wrapLikeJetpack( second );
+
+	expect( galleryItems( figure ) ).toEqual( [ first, second, third ] );
+} );
+
+test( 'a wrapped video is placed as an image is, and its wrapper is not stacked below as a caption', () => {
+	const plain = gallery( [ 400, 200, 100, 300 ] );
+	createMasonry( plain, 300 );
+	const expected = positions( plain );
+	const captionTop = plain.querySelector( 'figcaption' ).style.top;
+
+	vi.restoreAllMocks();
+	const figure = gallery( [ 400, 200, 100, 300 ] );
+	const video = figure.querySelectorAll( '.wp-block-image' )[ 1 ];
+	const wrapper = wrapLikeJetpack( video );
+	createMasonry( figure, 300 );
+
+	expect( [ video.style.left, video.style.top ] ).toEqual( expected[ 1 ] );
+	expect( positions( figure ) ).toEqual( expected );
+	expect( wrapper.style.position ).toBe( '' );
+	expect( figure.querySelector( 'figcaption' ).style.top ).toBe( captionTop );
 } );

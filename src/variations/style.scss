@@ -427,6 +427,15 @@ $gap: var(--wp--style--unstable-gallery-gap, 16px);
 // (WordPress 7.2's Gallery Grid) the grid sizes every item.
 $video: "figure.wp-block-video:not(#individual-image):not(#individual-image):not(#individual-image)";
 
+// In the editor a plugin may wrap a block's element in its own: Jetpack wraps
+// every Video block in a div. Such a wrapper of one image or video has no box,
+// so the item inside is sized and placed as one of the gallery's own
+// (galleryItems in src/shared/gallery-layout/masonry.js). Without this the
+// wrapper is a full-width flex item, and the video sits alone on its row.
+.wp-block-gallery.has-nested-images > :not(figure):has(> figure.wp-block-image:only-child, > figure.wp-block-video:only-child) {
+	display: contents;
+}
+
 .wp-block-gallery.has-nested-images #{$video} {
 	margin: 0;
 

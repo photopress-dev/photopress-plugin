@@ -122,3 +122,20 @@ test( 'release removes the sizes', () => {
 		expect( el.style.flex ).toBe( '' );
 	} );
 } );
+
+test( 'a video wrapped in another element, as Jetpack does in the editor, is sized as an image is', () => {
+	const plain = gallery( [ 1.5, 1.5, 0.75 ] );
+	justify( plain, 200 );
+	const expected = sizes( plain );
+
+	vi.restoreAllMocks();
+	const figure = gallery( [ 1.5, 1.5, 0.75 ] );
+	const video = figure.querySelectorAll( '.wp-block-image' )[ 1 ];
+	const wrapper = document.createElement( 'div' );
+	video.replaceWith( wrapper );
+	wrapper.appendChild( video );
+	justify( figure, 200 );
+
+	expect( sizes( figure ) ).toEqual( expected );
+	expect( wrapper.style.width ).toBe( '' );
+} );

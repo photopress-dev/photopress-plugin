@@ -23,7 +23,33 @@ function gutterOf( figure ) {
 	return parseFloat( view.getComputedStyle( figure ).columnGap ) || 0;
 }
 
-const itemsOf = ( figure ) => Array.from( figure.children ).filter( ( el ) => el.matches( ITEM_SELECTOR ) && ! el.hidden );
+/*
+ * The item a child of the gallery is: the child itself, or for a wrapper, the
+ * one item inside it. In the editor a plugin may wrap a block's element in its
+ * own: Jetpack wraps every Video block in a div (with a hidden one beside it
+ * for its upload progress). The wrapper has display: contents
+ * (src/variations/style.scss), so the item inside is laid out as the
+ * gallery's own.
+ */
+function itemOf( el ) {
+	if ( el.matches( ITEM_SELECTOR ) ) {
+		return el;
+	}
+
+	const only = el.children.length === 1 ? el.firstElementChild : null;
+
+	return only && only.matches( ITEM_SELECTOR ) ? only : null;
+}
+
+/**
+ * A gallery's images and videos, in order, wrapped or not.
+ *
+ * @param {HTMLElement} figure The core/gallery figure.
+ * @return {HTMLElement[]} Its items.
+ */
+export const galleryItems = ( figure ) => Array.from( figure.children ).map( itemOf ).filter( Boolean );
+
+const itemsOf = ( figure ) => galleryItems( figure ).filter( ( el ) => ! el.hidden );
 
 /*
  * Places the images in columns: as many columns of the column width (or the
@@ -94,7 +120,7 @@ function placeOthers( figure ) {
 	let y = parseFloat( figure.style.height ) || 0;
 
 	for ( const el of figure.children ) {
-		if ( el.matches( ITEM_SELECTOR ) || el.hidden ) {
+		if ( itemOf( el ) || el.hidden ) {
 			continue;
 		}
 
