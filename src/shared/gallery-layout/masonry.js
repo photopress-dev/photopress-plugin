@@ -13,7 +13,7 @@
  * loads.
  */
 
-export const ITEM_SELECTOR = '.wp-block-image';
+export const ITEM_SELECTOR = '.wp-block-image, .wp-block-video';
 
 const PLACED = 'ppPlaced';
 

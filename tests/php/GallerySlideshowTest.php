@@ -186,4 +186,146 @@ final class GallerySlideshowTest extends TestCase {
 
 		$this->assertSame( [ 3, 4 ], GallerySlideshow::imageIds( [ 'attrs' => [ 'ids' => [ '3', 4, 3 ] ], 'innerBlocks' => [] ] ) );
 	}
+
+	/**
+	 * The gallery of CONTENT with a video between its first two images, as
+	 * the Video block saves it: src and poster in the markup.
+	 */
+	private function renderWithVideo( string $poster_url, int $poster_id ): string {
+
+		$content = str_replace(
+			'<!-- wp:image {"id":11} -->',
+			'<!-- wp:video {"id":30} --><figure class="wp-block-video"><video controls' . ( '' !== $poster_url ? ' poster="' . $poster_url . '"' : '' ) . ' src="https://cdn.example/trailer.mp4"></video></figure><!-- /wp:video --><!-- wp:image {"id":11} -->',
+			self::CONTENT
+		);
+
+		Functions\when( 'get_post' )->alias( static fn( $id ) => 5 === $id ? (object) [ 'ID' => 5, 'post_content' => $content ] : null );
+		Functions\when( 'attachment_url_to_postid' )->alias( static fn( $url ) => $poster_url === $url ? $poster_id : 0 );
+		Functions\when( 'get_the_title' )->alias( static fn( $id ) => 30 === $id ? 'Trailer' : '' );
+		Functions\when( 'wp_get_attachment_metadata' )->alias( static fn( $id ) => 30 === $id ? [ 'width' => 1280, 'height' => 720 ] : false );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		return $this->render( [] );
+	}
+
+	public function test_a_video_is_a_slide_of_its_poster_with_a_play_button(): void {
+
+		$p = new \WP_HTML_Tag_Processor( $this->renderWithVideo( 'https://cdn.example/poster.jpg', 40 ) );
+
+		$slides = [];
+		while ( $p->next_tag( [ 'class_name' => 'photopress-gallery-slideshow__slide' ] ) ) {
+			$slides[] = $p->get_attribute( 'data-id' ) . ( $p->has_class( 'is-video' ) ? ' video' : '' );
+			if ( $p->has_class( 'is-video' ) ) {
+				$this->assertSame( 'https://cdn.example/trailer.mp4', $p->get_attribute( 'data-video' ) );
+				$p->next_tag( 'img' );
+				// The poster from the Media Library, with its srcset, deferred
+				// as every slide's image but the first.
+				$this->assertSame( 'img-40-large.jpg', $p->get_attribute( 'data-src' ) );
+				// The poster is 1200x800; the slide is the video's 1280x720.
+				$this->assertSame( '1280', $p->get_attribute( 'width' ) );
+				$this->assertSame( 'aspect-ratio:1280/720', $p->get_attribute( 'style' ) );
+				$p->next_tag( 'button' );
+				$this->assertTrue( $p->has_class( 'photopress-gallery-slideshow__play' ) );
+				$this->assertSame( 'Play video: Trailer', $p->get_attribute( 'aria-label' ) );
+			}
+		}
+
+		$this->assertSame( [ '10', '30 video', '11', '12' ], $slides );
+	}
+
+	public function test_a_poster_from_outside_the_media_library_keeps_the_video_shape(): void {
+
+		$p = new \WP_HTML_Tag_Processor( $this->renderWithVideo( 'https://elsewhere.example/poster.jpg', 0 ) );
+
+		$p->next_tag( [ 'class_name' => 'is-video' ] );
+		$p->next_tag( 'img' );
+
+		$this->assertSame( 'https://elsewhere.example/poster.jpg', $p->get_attribute( 'data-src' ) );
+		$this->assertSame( '1280', $p->get_attribute( 'width' ) );
+		$this->assertSame( '720', $p->get_attribute( 'height' ) );
+		$this->assertSame( 'aspect-ratio:1280/720', $p->get_attribute( 'style' ) );
+		$this->assertSame( 'Trailer', $p->get_attribute( 'alt' ) );
+	}
+
+	public function test_a_gallery_without_videos_has_image_slides_only(): void {
+
+		$items = GallerySlideshow::slideItems( ( new \WP_Block_Parser() )->parse( self::CONTENT )[0]['innerBlocks'][0] );
+
+		$this->assertSame( [ [ 'id' => 10 ], [ 'id' => 11 ], [ 'id' => 12 ] ], $items );
+	}
+
+	public function test_a_poster_of_one_of_its_image_sizes_is_found(): void {
+
+		// Only the original file's URL is known to WordPress.
+		$this->renderWithVideo( 'https://cdn.example/poster-1024x576.jpg', 0 );
+		Functions\when( 'attachment_url_to_postid' )->alias( static fn( $url ) => 'https://cdn.example/poster.jpg' === $url ? 40 : 0 );
+		$p = new \WP_HTML_Tag_Processor( $this->render( [] ) );
+
+		$p->next_tag( [ 'class_name' => 'is-video' ] );
+		$p->next_tag( 'img' );
+		$this->assertSame( 'img-40-large.jpg', $p->get_attribute( 'data-src' ) );
+	}
+
+	public function test_without_a_poster_the_video_shows_its_featured_image_or_a_blank_frame(): void {
+
+		// The cover art WordPress took from the file on upload.
+		$this->renderWithVideo( '', 0 );
+		Functions\when( 'get_post_thumbnail_id' )->alias( static fn( $id ) => 30 === $id ? 41 : 0 );
+		$p = new \WP_HTML_Tag_Processor( $this->render( [] ) );
+
+		$p->next_tag( [ 'class_name' => 'is-video' ] );
+		$p->next_tag( 'img' );
+		$this->assertSame( 'img-41-large.jpg', $p->get_attribute( 'data-src' ) );
+
+		// None: a frame of the video's shape.
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		$p = new \WP_HTML_Tag_Processor( $this->render( [] ) );
+
+		$p->next_tag( [ 'class_name' => 'is-video' ] );
+		$p->next_tag( 'img' );
+		$this->assertStringStartsWith( 'data:image/gif', $p->get_attribute( 'data-src' ) );
+		$this->assertSame( '1280', $p->get_attribute( 'width' ) );
+	}
+
+	public function test_a_gallery_video_without_a_poster_gets_its_featured_image(): void {
+
+		Functions\when( 'get_post_thumbnail_id' )->alias( static fn( $id ) => 30 === $id ? 41 : 0 );
+		Functions\when( 'wp_get_attachment_image_url' )->alias( static fn( $id, $size ) => "https://cdn.example/img-$id-$size.jpg" );
+
+		$video   = static fn( $id, $poster = '' ) => [ 'blockName' => 'core/video', 'attrs' => [ 'id' => $id ], 'innerHTML' => '<figure class="wp-block-video"><video controls' . ( $poster ? ' poster="' . $poster . '"' : '' ) . ' src="v.mp4"></video></figure>' ];
+		$block   = [ 'blockName' => 'core/gallery', 'innerBlocks' => [ [ 'blockName' => 'core/image', 'attrs' => [ 'id' => 10 ] ], $video( 31 ), $video( 30 ), $video( 30, 'set.jpg' ) ] ];
+		$content = '<figure class="wp-block-gallery"><figure class="wp-block-image"><img src="a.jpg"/></figure>'
+			. '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure>'
+			. '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure>'
+			. '<figure class="wp-block-video"><video controls poster="set.jpg" src="v.mp4"></video></figure></figure>';
+
+		$p = new \WP_HTML_Tag_Processor( GallerySlideshow::addVideoPosters( $content, $block ) );
+		$posters = [];
+		while ( $p->next_tag( 'video' ) ) {
+			$posters[] = $p->get_attribute( 'poster' );
+		}
+
+		// No featured image; one; a poster set in the block, kept.
+		$this->assertSame( [ null, 'https://cdn.example/img-41-large.jpg', 'set.jpg' ], $posters );
+
+		// A gallery without one to add is returned as it was.
+		$this->assertSame( $content, GallerySlideshow::addVideoPosters( $content, [ 'innerBlocks' => [ $video( 31 ) ] ] ) );
+	}
+
+	public function test_a_video_block_with_no_file_does_not_shift_the_posters(): void {
+
+		Functions\when( 'get_post_thumbnail_id' )->alias( static fn( $id ) => [ 30 => 41, 32 => 42 ][ $id ] ?? 0 );
+		Functions\when( 'wp_get_attachment_image_url' )->alias( static fn( $id, $size ) => "https://cdn.example/img-$id-$size.jpg" );
+
+		// An attachment id but no file yet: no video element.
+		$empty   = [ 'blockName' => 'core/video', 'attrs' => [ 'id' => 32 ], 'innerHTML' => '<figure class="wp-block-video"></figure>' ];
+		$video   = [ 'blockName' => 'core/video', 'attrs' => [ 'id' => 30 ], 'innerHTML' => '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure>' ];
+		$content = '<figure class="wp-block-gallery"><figure class="wp-block-video"></figure>'
+			. '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure></figure>';
+
+		$p = new \WP_HTML_Tag_Processor( GallerySlideshow::addVideoPosters( $content, [ 'innerBlocks' => [ $empty, $video ] ] ) );
+		$p->next_tag( 'video' );
+
+		$this->assertSame( 'https://cdn.example/img-41-large.jpg', $p->get_attribute( 'poster' ) );
+	}
 }

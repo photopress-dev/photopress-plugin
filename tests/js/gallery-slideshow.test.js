@@ -424,3 +424,95 @@ test( 'autoplay pauses while a mouse pointer is over the slideshow; a touch does
 	slideshow.destroy();
 	vi.useRealTimers();
 } );
+
+/**
+ * Makes the second slide a video's, as GallerySlideshow::videoSlide()
+ * renders it, and sets the slideshow up again.
+ */
+function withVideoSlide( data = {} ) {
+	slideshow.destroy();
+	Object.assign( root.dataset, data );
+	const slide = root.querySelectorAll( '.photopress-gallery-slideshow__slide' )[ 1 ];
+	slide.className = 'photopress-gallery-slideshow__slide is-video';
+	slide.dataset.id = '30';
+	slide.dataset.video = 'trailer.mp4';
+	slide.innerHTML = '<img class="photopress-gallery-slideshow__image" src="poster.jpg" width="1280" height="720" alt="Trailer" style="aspect-ratio:1280/720"><button type="button" class="photopress-gallery-slideshow__play" aria-label="Play video: Trailer"></button>';
+	vi.spyOn( HTMLMediaElement.prototype, 'play' ).mockImplementation( () => Promise.resolve() );
+	vi.spyOn( HTMLMediaElement.prototype, 'pause' ).mockImplementation( () => {} );
+	slideshow = createSlideshow( root );
+	return slide;
+}
+
+test( 'a video slide plays in its poster\'s place on a press of play, and pauses when the slide changes', () => {
+	const slide = withVideoSlide();
+	slideshow.show( 1 );
+	expect( slide.querySelector( 'video' ) ).toBe( null );
+
+	click( slide.querySelector( '.photopress-gallery-slideshow__play' ) );
+
+	const video = slide.querySelector( 'video' );
+	expect( slideshow.current() ).toBe( 1 );
+	expect( video.getAttribute( 'src' ) ).toBe( 'trailer.mp4' );
+	expect( video.controls ).toBe( true );
+	expect( video.width ).toBe( 1280 );
+	expect( video.getAttribute( 'poster' ) ).toBe( 'poster.jpg' );
+	expect( slide.querySelector( 'img' ).hidden ).toBe( true );
+	expect( slide.querySelector( '.photopress-gallery-slideshow__play' ) ).toBe( null );
+	expect( HTMLMediaElement.prototype.play ).toHaveBeenCalledTimes( 1 );
+
+	slideshow.next();
+	expect( HTMLMediaElement.prototype.pause ).toHaveBeenCalledTimes( 1 );
+} );
+
+test( 'a mouse press on a playing video is left to its controls; a swipe across it changes slides', () => {
+	const slide = withVideoSlide();
+	slideshow.show( 1 );
+	click( slide.querySelector( '.photopress-gallery-slideshow__play' ) );
+	const video = slide.querySelector( 'video' );
+
+	video.dispatchEvent( pointer( 'pointerdown', { x: 600 } ) );
+	expect( slideshow.current() ).toBe( 1 );
+
+	video.dispatchEvent( pointer( 'pointerdown', { x: 600, kind: 'touch' } ) );
+	video.dispatchEvent( pointer( 'pointerup', { x: 500, kind: 'touch' } ) );
+	expect( slideshow.current() ).toBe( 2 );
+} );
+
+test( 'the arrow keys of a focused video are left to it', () => {
+	const slide = withVideoSlide();
+	slideshow.show( 1 );
+	click( slide.querySelector( '.photopress-gallery-slideshow__play' ) );
+
+	slide.querySelector( 'video' ).dispatchEvent( new KeyboardEvent( 'keydown', { key: 'ArrowRight', bubbles: true } ) );
+	expect( slideshow.current() ).toBe( 1 );
+} );
+
+test( 'autoplay waits while a video plays', () => {
+	vi.useFakeTimers();
+	const slide = withVideoSlide( { autoplay: '1', delay: '2' } );
+
+	vi.advanceTimersByTime( 2000 );
+	expect( slideshow.current() ).toBe( 1 );
+
+	click( slide.querySelector( '.photopress-gallery-slideshow__play' ) );
+	const video = slide.querySelector( 'video' );
+	video.dispatchEvent( new Event( 'play' ) );
+	vi.advanceTimersByTime( 10000 );
+	expect( slideshow.current() ).toBe( 1 );
+
+	video.dispatchEvent( new Event( 'ended' ) );
+	vi.advanceTimersByTime( 2000 );
+	expect( slideshow.current() ).toBe( 2 );
+
+	slideshow.destroy();
+	vi.useRealTimers();
+} );
+
+test( 'a video\'s thumbnail is its poster, marked as a video', () => {
+	withVideoSlide( { thumbnails: '80' } );
+	const thumbnails = root.querySelectorAll( '.photopress-gallery-slideshow__thumbnail' );
+
+	expect( thumbnails[ 1 ].classList.contains( 'is-video' ) ).toBe( true );
+	expect( thumbnails[ 1 ].querySelector( 'img' ).getAttribute( 'src' ) ).toBe( 'poster.jpg' );
+	expect( thumbnails[ 0 ].classList.contains( 'is-video' ) ).toBe( false );
+} );

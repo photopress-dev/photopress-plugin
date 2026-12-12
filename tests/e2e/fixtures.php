@@ -105,7 +105,7 @@ function pp_fixture_delete_files( $older_than = 0 ) {
 if ( 'delete' === $pp_action ) {
 
 	$made = json_decode( $args[1] ?? '', true ) ?: [];
-	pp_fixture_delete_posts( array_merge( array_values( $made['pages'] ?? [] ), $made['images'] ?? [], array_values( $made['replace'] ?? [] ), pp_fixture_uploads() ) );
+	pp_fixture_delete_posts( array_merge( array_values( $made['pages'] ?? [] ), $made['images'] ?? [], array_values( $made['replace'] ?? [] ), array_filter( [ (int) ( $made['video'] ?? 0 ) ] ), pp_fixture_uploads() ) );
 	pp_fixture_delete_terms( $made['terms'] ?? [] );
 	pp_fixture_delete_files();
 
@@ -187,6 +187,21 @@ if ( is_wp_error( $replace_id ) ) {
 
 update_post_meta( $replace_id, PP_FIXTURE_META, 1 );
 
+// A video for the galleries that hold one: one second of 320x180 WebM
+// (tests/fixtures/videos/clip-16x9.webm, made from 02-landscape-3x2.jpg).
+$tmp = wp_tempnam( 'video' );
+copy( dirname( __DIR__ ) . '/fixtures/videos/clip-16x9.webm', $tmp );
+$video_id = media_handle_sideload( [ 'name' => 'pp-fixture-clip-16x9.webm', 'tmp_name' => $tmp ], 0 );
+
+if ( is_wp_error( $video_id ) ) {
+	pp_fixture_delete_posts( array_merge( $images, [ $replace_id ] ) );
+	fwrite( STDERR, 'video: ' . $video_id->get_error_message() . "\n" );
+	exit( 1 );
+}
+
+update_post_meta( $video_id, PP_FIXTURE_META, 1 );
+wp_update_post( [ 'ID' => $video_id, 'post_title' => 'Fixture clip' ] );
+
 $image_blocks = '';
 
 foreach ( $images as $id ) {
@@ -233,6 +248,19 @@ $spacer = str_repeat( '<!-- wp:paragraph --><p>Spacer paragraph between the slid
 
 $medium = wp_get_attachment_image_src( $replace_id, 'medium' );
 
+// A gallery with the video second, its poster the wide image.
+$video_blocks = preg_replace(
+	'/(<!-- \/wp:image -->)/',
+	'$1' . sprintf(
+		'<!-- wp:video {"id":%1$d} --><figure class="wp-block-video"><video controls poster="%2$s" src="%3$s"></video></figure><!-- /wp:video -->',
+		$video_id,
+		esc_url( wp_get_attachment_image_url( $images['04-wide-16x9'], 'large' ) ),
+		esc_url( wp_get_attachment_url( $video_id ) )
+	),
+	$image_blocks,
+	1
+);
+
 echo wp_json_encode( [
 	'images' => array_values( $images ),
 	'replace' => [
@@ -248,6 +276,7 @@ echo wp_json_encode( [
 		) ),
 	],
 	'names'  => $images,
+	'video'  => $video_id,
 	'terms'  => $new_terms,
 	'pages'  => [
 		'slideshow' => $page( 'E2E: gallery slideshow', '<!-- wp:photopress/gallery-slideshow {"galleryAnchor":"main-gallery","maxHeightOffset":150} /-->' . $spacer . $gallery( [], 'main-gallery' ) ),
@@ -281,6 +310,8 @@ echo wp_json_encode( [
 		'captions'  => $page( 'E2E: slideshow captions', '<!-- wp:photopress/gallery-slideshow {"galleryAnchor":"left-gallery","captionPosition":"left","captionPadding":10,"galleryNavigation":false} /-->'
 			. '<!-- wp:photopress/gallery-slideshow {"galleryAnchor":"left-gallery","captionPosition":"right","galleryNavigation":false} /-->'
 			. $gallery( [], 'left-gallery' ) ),
+		'video'     => $page( 'E2E: gallery slideshow with a video', '<!-- wp:photopress/gallery-slideshow {"galleryAnchor":"video-gallery","showThumbnails":true,"thumbnailHeight":80} /-->' . $spacer . $gallery( [], 'video-gallery', $video_blocks ) ),
+		'videoMosaic' => $page( 'E2E: mosaic with a video', $gallery( [ 'photopressLayout' => 'mosaic', 'photopressRowHeight' => 200 ], '', $video_blocks ) ),
 		'captionWidth' => $page( 'E2E: slideshow caption width', '<!-- wp:photopress/gallery-slideshow {"galleryAnchor":"width-gallery","captionMaxWidth":50,"galleryNavigation":false} /-->'
 			. $gallery( [], 'width-gallery' ) ),
 	],

@@ -5,7 +5,7 @@
  * the site. Runs only with PP_E2E_EDITOR=1 (editor.js).
  */
 const { test, expect } = require( './test' );
-const { editorOnly, openEditor, canvas, insertBlock, imageBlocks, selectBlock, attributesOf, save, savedContent, deletePosts, openPanel } = require( './editor' );
+const { editorOnly, openEditor, canvas, insertBlock, imageBlocks, selectBlock, attributesOf, save, savedContent, deletePosts, openPanel, invalidBlocks } = require( './editor' );
 
 test.describe.configure( { mode: 'serial' } );
 test.beforeEach( editorOnly );
@@ -152,4 +152,34 @@ test( 'Slideshow turned on in the PhotoPress panel is saved', async ( { page, ma
 	const post = await save( page );
 	made.push( post.id );
 	expect( savedContent( post.id ) ).toContain( '"photopressSlideshow":true' );
+} );
+
+test( 'a Video block may go in a gallery, beside its images, and its slideshow shows it as a slide', async ( { page, made: fixtures } ) => {
+	await openEditor( page );
+	const id = await insertBlock( page, 'core/gallery', { linkTo: 'none', anchor: 'editor-video-gallery' }, imageBlocks( fixtures.images.slice( 0, 2 ) ) );
+
+	expect( await page.evaluate( ( gallery ) => window.wp.data.select( 'core/block-editor' ).canInsertBlockType( 'core/video', gallery ), id ) ).toBe( true );
+
+	await page.evaluate( async ( [ gallery, videoId ] ) => {
+		const media = await window.wp.data.resolveSelect( 'core' ).getMedia( videoId );
+		const { createBlock } = window.wp.blocks;
+		window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'core/video', { id: videoId, src: media.source_url } ), 1, gallery );
+	}, [ id, fixtures.video ] );
+	await insertBlock( page, 'photopress/gallery-slideshow', { galleryAnchor: 'editor-video-gallery' } );
+
+	// The video sits in the gallery as wide as the images.
+	const block = canvas( page ).locator( `[data-block="${ id }"]` );
+	const video = await block.locator( '.wp-block-video' ).boundingBox();
+	const image = await block.locator( '.wp-block-image' ).first().boundingBox();
+	expect( Math.abs( video.width - image.width ) ).toBeLessThan( 2 );
+
+	const post = await save( page );
+	made.push( post.id );
+	expect( await invalidBlocks( page ) ).toEqual( [] );
+	expect( savedContent( post.id ) ).toMatch( /<!-- wp:gallery[^>]*-->.*<!-- wp:video \{"id":\d+\}/s );
+
+	await page.goto( post.link );
+	const slides = page.locator( '.wp-block-photopress-gallery-slideshow .photopress-gallery-slideshow__slide' );
+	await expect( slides ).toHaveCount( 3 );
+	await expect( slides.nth( 1 ) ).toHaveClass( /is-video/ );
 } );

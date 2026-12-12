@@ -36,9 +36,9 @@ class GallerySlideshow {
 		}
 
 		$gallery = self::findGallery( parse_blocks( $post->post_content ), $anchor );
-		$ids     = $gallery ? self::imageIds( $gallery, $post_id ) : [];
+		$items   = $gallery ? self::slideItems( $gallery, $post_id ) : [];
 
-		if ( ! $ids ) {
+		if ( ! $items ) {
 			return '';
 		}
 
@@ -47,8 +47,21 @@ class GallerySlideshow {
 		$slides   = '';
 		$position = 0;
 
-		foreach ( $ids as $id ) {
+		foreach ( $items as $item ) {
 
+			if ( isset( $item['video'] ) ) {
+
+				$slide = self::videoSlide( $item['video'], $size, 0 === $position, $captions );
+
+				if ( $slide ) {
+					$slides .= $slide;
+					$position++;
+				}
+
+				continue;
+			}
+
+			$id  = $item['id'];
 			$img = wp_get_attachment_image( $id, $size, false, [
 				'class'    => 'photopress-gallery-slideshow__image',
 				'loading'  => 0 === $position ? 'eager' : false,
@@ -119,6 +132,95 @@ class GallerySlideshow {
 	}
 
 	/**
+	 * A slide for a video of the gallery: its poster image, at the size of
+	 * the video, and a button that plays it in its place
+	 * (src/shared/slideshow.js). Nothing of the video loads before the press.
+	 *
+	 * Without a poster set in the Video block, the video's featured image:
+	 * WordPress makes one from the cover art a video file carries, when it
+	 * is uploaded.
+	 *
+	 * @param array  $video    src, poster and attachment id, from videoOf().
+	 * @param string $size     The image size of the slides, for the poster.
+	 * @param bool   $is_first Whether it is the first slide.
+	 * @param bool   $captions Whether slides show captions.
+	 */
+	private static function videoSlide( array $video, $size, $is_first, $captions ) {
+
+		$src = esc_url( $video['src'] );
+
+		if ( '' === $src ) {
+			return '';
+		}
+
+		$id     = (int) $video['id'];
+		$meta   = $id ? wp_get_attachment_metadata( $id ) : false;
+		$sized  = ! empty( $meta['width'] ) && ! empty( $meta['height'] );
+		$title  = $id ? get_the_title( $id ) : '';
+		$label  = '' !== $title ? $title : __( 'Video', 'photopress' );
+		$poster = '' !== $video['poster'] ? self::posterId( $video['poster'] ) : ( $id ? (int) get_post_thumbnail_id( $id ) : 0 );
+		$img    = $poster ? wp_get_attachment_image( $poster, $size, false, [
+			'class'    => 'photopress-gallery-slideshow__image',
+			'alt'      => $label,
+			'loading'  => $is_first ? 'eager' : false,
+			'decoding' => 'async',
+		] ) : '';
+
+		// A poster from outside the Media Library, or none: blank.
+		if ( ! $img ) {
+			$img = sprintf(
+				'<img class="photopress-gallery-slideshow__image" src="%s" width="1280" height="720" alt="%s" decoding="async">',
+				'' !== $video['poster'] ? esc_url( $video['poster'] ) : self::PLACEHOLDER,
+				esc_attr( $label )
+			);
+		}
+
+		// The slide is the video's size and shape, as a video element is:
+		// the poster is fit inside it (object-fit: contain), and its own size
+		// only picks the file its srcset loads. Unknown, the poster's.
+		if ( $sized ) {
+			$p = new WP_HTML_Tag_Processor( $img );
+			if ( $p->next_tag( 'img' ) ) {
+				$p->set_attribute( 'width', (string) (int) $meta['width'] );
+				$p->set_attribute( 'height', (string) (int) $meta['height'] );
+				$img = $p->get_updated_html();
+			}
+		}
+
+		$caption = ( $captions && $id ) ? wp_get_attachment_caption( $id ) : '';
+		$caption = $caption ? '<figcaption class="photopress-gallery-slideshow__caption wp-element-caption">' . wp_kses_post( $caption ) . '</figcaption>' : '';
+
+		return sprintf(
+			'<figure class="photopress-gallery-slideshow__slide is-video%s" data-id="%d" data-video="%s" role="group" aria-roledescription="%s">%s<button type="button" class="photopress-gallery-slideshow__play" aria-label="%s"></button>%s</figure>',
+			$is_first ? ' is-current' : '',
+			$id,
+			$src,
+			esc_attr__( 'slide', 'photopress' ),
+			self::prepareImage( $img, $is_first ),
+			/* translators: %s: the video's title. */
+			esc_attr( sprintf( __( 'Play video: %s', 'photopress' ), $label ) ),
+			$caption
+		);
+	}
+
+	/**
+	 * The attachment a poster URL is the file of, or one of its sizes
+	 * (name-1024x576.jpg), which attachment_url_to_postid() does not know;
+	 * 0 for a poster from outside the Media Library.
+	 */
+	private static function posterId( $url ) {
+
+		$id = attachment_url_to_postid( $url );
+
+		if ( ! $id ) {
+			$original = preg_replace( '/-\d+x\d+(\.[a-z0-9]+)$/i', '$1', $url );
+			$id       = $original !== $url ? attachment_url_to_postid( $original ) : 0;
+		}
+
+		return (int) $id;
+	}
+
+	/**
 	 * Fixes the image's shape with aspect-ratio, so slides size themselves
 	 * before their image loads, and defers the image of every slide but the
 	 * first.
@@ -182,6 +284,54 @@ class GallerySlideshow {
 		// attribute; the class carries a display: none.
 		$p->set_attribute( 'hidden', true );
 		$p->add_class( 'photopress-hidden-gallery' );
+
+		return $p->get_updated_html();
+	}
+
+	/**
+	 * render_block_core/gallery: a video in the gallery without a poster
+	 * shows its featured image, as its slide does (videoSlide()). Without
+	 * one, browsers show the video's first frame, or on iPhones nothing,
+	 * until it plays. WordPress makes a video's featured image from the cover
+	 * art in its file when it is uploaded. Only galleries' videos: a Video
+	 * block elsewhere is left as it is.
+	 */
+	public static function addVideoPosters( $content, $block ) {
+
+		$posters = [];
+
+		foreach ( $block['innerBlocks'] ?? [] as $inner ) {
+
+			if ( 'core/video' !== ( $inner['blockName'] ?? '' ) ) {
+				continue;
+			}
+
+			$video = self::videoOf( $inner );
+
+			// A Video block with no file has no video element to pair with.
+			if ( '' === $video['src'] ) {
+				continue;
+			}
+
+			$thumbnail = ( '' === $video['poster'] && $video['id'] ) ? (int) get_post_thumbnail_id( $video['id'] ) : 0;
+			$posters[] = $thumbnail ? (string) wp_get_attachment_image_url( $thumbnail, 'large' ) : '';
+		}
+
+		if ( ! array_filter( $posters ) ) {
+			return $content;
+		}
+
+		$p = new WP_HTML_Tag_Processor( $content );
+
+		// The gallery's video elements are its Video blocks', in order.
+		while ( $posters && $p->next_tag( 'video' ) ) {
+
+			$poster = array_shift( $posters );
+
+			if ( '' !== $poster && null === $p->get_attribute( 'poster' ) ) {
+				$p->set_attribute( 'poster', esc_url( $poster ) );
+			}
+		}
 
 		return $p->get_updated_html();
 	}
@@ -260,6 +410,66 @@ class GallerySlideshow {
 		$p = new WP_HTML_Tag_Processor( (string) ( $block['innerHTML'] ?? '' ) );
 
 		return $p->next_tag() ? (string) $p->get_attribute( 'id' ) : '';
+	}
+
+	/**
+	 * What a gallery's slides show, in gallery order: ['id' => image id] for
+	 * an image, ['video' => videoOf()] for a video. A dynamic gallery, and
+	 * one from before WordPress 5.9, holds only images.
+	 *
+	 * @param array $gallery The parsed core/gallery block.
+	 * @param int   $post_id The post it is in, for a dynamic gallery.
+	 * @return array[]
+	 */
+	public static function slideItems( array $gallery, $post_id = 0 ) {
+
+		$has_video = false;
+
+		foreach ( $gallery['innerBlocks'] ?? [] as $block ) {
+			$has_video = $has_video || 'core/video' === ( $block['blockName'] ?? '' );
+		}
+
+		if ( ! $has_video || ! empty( $gallery['attrs']['dynamicContent'] ) ) {
+			return array_map( fn( $id ) => [ 'id' => $id ], self::imageIds( $gallery, $post_id ) );
+		}
+
+		$items = [];
+		$seen  = [];
+
+		foreach ( $gallery['innerBlocks'] as $block ) {
+
+			$name = $block['blockName'] ?? '';
+
+			if ( 'core/image' === $name && ! empty( $block['attrs']['id'] ) && ! isset( $seen[ (int) $block['attrs']['id'] ] ) ) {
+				$seen[ (int) $block['attrs']['id'] ] = true;
+				$items[] = [ 'id' => (int) $block['attrs']['id'] ];
+			} elseif ( 'core/video' === $name ) {
+				$video = self::videoOf( $block );
+				if ( '' !== $video['src'] ) {
+					$items[] = [ 'video' => $video ];
+				}
+			}
+		}
+
+		return $items;
+	}
+
+	/**
+	 * A Video block's file, poster and attachment id. The Video block keeps
+	 * its src and poster in its markup, not its comment.
+	 *
+	 * @return array{src: string, poster: string, id: int}
+	 */
+	public static function videoOf( array $block ) {
+
+		$p = new WP_HTML_Tag_Processor( (string) ( $block['innerHTML'] ?? '' ) );
+		$found = $p->next_tag( 'video' );
+
+		return [
+			'src'    => $found ? (string) $p->get_attribute( 'src' ) : '',
+			'poster' => $found ? (string) $p->get_attribute( 'poster' ) : '',
+			'id'     => (int) ( $block['attrs']['id'] ?? 0 ),
+		];
 	}
 
 	/**
