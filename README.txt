@@ -7,7 +7,7 @@ License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 2.5.2
+Stable tag: 2.6.0
 
 Making WordPress work for photographers with beautiful image galleries, slideshows, meta-data tools, and more.
 
@@ -24,6 +24,7 @@ PhotoPress adds Masonry, Rows and Mosaic layouts to the WordPress Gallery block.
 * Masonry arranges images in columns of a width you set. Each image keeps its own height.
 * Rows arranges images in rows of a height you set. Each image keeps its own width.
 * Mosaic fills each row to the gallery's width. Each image keeps its own proportions.
+* A gallery can hold videos as well as images. Each video is sized like the images around it.
 * Any gallery can open the full-screen slideshow when an image is clicked.
 * Images load at the size the layout shows them, so pages load faster.
 * An image deleted from the Media Library is removed from the galleries that show it.
@@ -44,6 +45,7 @@ Documentation: [Full-Screen Slideshow](https://github.com/photopress-dev/photopr
 * Clicking an image in the gallery shows it in the slideshow.
 * It can show thumbnails, captions and autoplay, with a slide or fade between images.
 * It can hide the gallery so only the slideshow shows.
+* It plays a gallery's videos in place, showing each one's poster or cover art until it is played.
 
 Documentation: [Gallery Slideshow Block](https://github.com/photopress-dev/photopress-plugin/wiki/Gallery-Slideshow-Block).
 
@@ -161,6 +163,10 @@ Every other taxonomy, added in the settings, gets pp_ and its singular name: pp_
 21. SEO tab: the sitemap in use, and unneeded archives turned off
 
 == Changelog ==
+
+= 2.6.0 =
+
+* Added videos to galleries, played in the Gallery Slideshow block.
 
 = 2.5.2 =
 
