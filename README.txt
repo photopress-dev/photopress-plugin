@@ -7,7 +7,7 @@ License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 2.6.0
+Stable tag: 2.6.1
 
 Making WordPress work for photographers with beautiful image galleries, slideshows, meta-data tools, and more.
 
@@ -163,6 +163,11 @@ Every other taxonomy, added in the settings, gets pp_ and its singular name: pp_
 21. SEO tab: the sitemap in use, and unneeded archives turned off
 
 == Changelog ==
+
+= 2.6.1 =
+
+* Fixed a gallery video sitting alone on its row in the editor when Jetpack is active.
+* Fixed the gallery's Add button removing the gallery's videos.
 
 = 2.6.0 =
 
