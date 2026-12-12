@@ -478,6 +478,31 @@ test( 'a mouse press on a playing video is left to its controls; a swipe across 
 	expect( slideshow.current() ).toBe( 2 );
 } );
 
+test( 'a drag along a video\'s seek bar is not a swipe', () => {
+	const slide = withVideoSlide();
+	slideshow.show( 1 );
+	click( slide.querySelector( '.photopress-gallery-slideshow__play' ) );
+	const video = slide.querySelector( 'video' );
+
+	// The video seeks during the drag.
+	video.dispatchEvent( pointer( 'pointerdown', { x: 500, kind: 'touch' } ) );
+	video.dispatchEvent( new Event( 'seeking' ) );
+	video.dispatchEvent( pointer( 'pointerup', { x: 600, kind: 'touch' } ) );
+	expect( slideshow.current() ).toBe( 1 );
+
+	// Or as it ends.
+	Object.defineProperty( video, 'seeking', { configurable: true, get: () => true } );
+	video.dispatchEvent( pointer( 'pointerdown', { x: 500, kind: 'touch' } ) );
+	video.dispatchEvent( pointer( 'pointerup', { x: 600, kind: 'touch' } ) );
+	expect( slideshow.current() ).toBe( 1 );
+
+	// A seek from an earlier press does not stop the next swipe.
+	delete video.seeking;
+	video.dispatchEvent( pointer( 'pointerdown', { x: 600, kind: 'touch' } ) );
+	video.dispatchEvent( pointer( 'pointerup', { x: 500, kind: 'touch' } ) );
+	expect( slideshow.current() ).toBe( 2 );
+} );
+
 test( 'the arrow keys of a focused video are left to it', () => {
 	const slide = withVideoSlide();
 	slideshow.show( 1 );
