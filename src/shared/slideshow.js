@@ -384,8 +384,15 @@ export function createSlideshow( root ) {
 	on( root.querySelector( '.photopress-gallery-slideshow__next' ), 'click', next );
 	on( root.querySelector( '.photopress-gallery-slideshow__prev' ), 'click', prev );
 	// A video takes a mouse press for its controls, but a swipe across it
-	// still changes slides.
-	cleanup.push( pressNavigation( root, { prev, next, ignore: `a, .photopress-gallery-slideshow__return, ${ THUMBNAILS }, ${ PLAY }, video`, swipeOver: 'video' } ) );
+	// still changes slides. A drag along its seek bar is not a swipe: the
+	// video seeks during it, or as it ends. Media events do not bubble, so
+	// seeking is caught on the way down.
+	let seeked = false;
+	on( root, 'pointerdown', () => ( seeked = false ), { capture: true } );
+	on( root, 'seeking', () => ( seeked = true ), { capture: true } );
+	const scrubbed = ( event ) => seeked || Boolean( event.target.closest?.( 'video' )?.seeking );
+
+	cleanup.push( pressNavigation( root, { prev, next, ignore: `a, .photopress-gallery-slideshow__return, ${ THUMBNAILS }, ${ PLAY }, video`, swipeOver: 'video', notSwipe: scrubbed } ) );
 
 	on( root, 'keydown', ( event ) => {
 		// The arrow keys of a focused video seek it.

@@ -25,9 +25,11 @@ const PATHS = {
  *                                     keep their own behavior and the normal cursor.
  * @param {string}      [options.swipeOver] Selector of ignored elements that a
  *                                     touch may still start a swipe on.
+ * @param {Function}    [options.notSwipe] Given the pointerup that ends a
+ *                                     swipe, true if it was not one.
  * @return {Function} Removes the handlers and the cursor.
  */
-export function pressNavigation( area, { prev, next, ignore = '', swipeOver = '' } ) {
+export function pressNavigation( area, { prev, next, ignore = '', swipeOver = '', notSwipe = () => false } ) {
 	const doc = area.ownerDocument;
 	const view = doc.defaultView;
 	const cleanup = [];
@@ -135,7 +137,7 @@ export function pressNavigation( area, { prev, next, ignore = '', swipeOver = ''
 		const dx = event.clientX - swipeStart.x;
 		const dy = event.clientY - swipeStart.y;
 		swipeStart = null;
-		if ( Math.abs( dx ) > 40 && Math.abs( dx ) > Math.abs( dy ) ) {
+		if ( Math.abs( dx ) > 40 && Math.abs( dx ) > Math.abs( dy ) && ! notSwipe( event ) ) {
 			swallowClick = true;
 			view.setTimeout( () => ( swallowClick = false ), 400 );
 			( dx < 0 ? next : prev )();
