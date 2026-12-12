@@ -239,6 +239,8 @@ test( 'the gallery\'s Add button keeps a video already in the gallery', async ( 
 	await page.getByRole( 'button', { name: 'Add', exact: true } ).click();
 	await page.getByRole( 'menuitem', { name: 'Open Media Library' } ).click();
 	const modal = page.locator( '.media-modal' ).filter( { visible: true } );
+	// It opens on Upload files.
+	await modal.getByRole( 'tab', { name: 'Media Library' } ).click();
 	const choice = modal.locator( 'li.attachment' ).first();
 	const added = Number( await choice.getAttribute( 'data-id' ) );
 	await choice.click();
