@@ -306,7 +306,13 @@ class GallerySlideshow {
 				continue;
 			}
 
-			$video     = self::videoOf( $inner );
+			$video = self::videoOf( $inner );
+
+			// A Video block with no file has no video element to pair with.
+			if ( '' === $video['src'] ) {
+				continue;
+			}
+
 			$thumbnail = ( '' === $video['poster'] && $video['id'] ) ? (int) get_post_thumbnail_id( $video['id'] ) : 0;
 			$posters[] = $thumbnail ? (string) wp_get_attachment_image_url( $thumbnail, 'large' ) : '';
 		}

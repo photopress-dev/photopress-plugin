@@ -311,4 +311,21 @@ final class GallerySlideshowTest extends TestCase {
 		// A gallery without one to add is returned as it was.
 		$this->assertSame( $content, GallerySlideshow::addVideoPosters( $content, [ 'innerBlocks' => [ $video( 31 ) ] ] ) );
 	}
+
+	public function test_a_video_block_with_no_file_does_not_shift_the_posters(): void {
+
+		Functions\when( 'get_post_thumbnail_id' )->alias( static fn( $id ) => [ 30 => 41, 32 => 42 ][ $id ] ?? 0 );
+		Functions\when( 'wp_get_attachment_image_url' )->alias( static fn( $id, $size ) => "https://cdn.example/img-$id-$size.jpg" );
+
+		// An attachment id but no file yet: no video element.
+		$empty   = [ 'blockName' => 'core/video', 'attrs' => [ 'id' => 32 ], 'innerHTML' => '<figure class="wp-block-video"></figure>' ];
+		$video   = [ 'blockName' => 'core/video', 'attrs' => [ 'id' => 30 ], 'innerHTML' => '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure>' ];
+		$content = '<figure class="wp-block-gallery"><figure class="wp-block-video"></figure>'
+			. '<figure class="wp-block-video"><video controls src="v.mp4"></video></figure></figure>';
+
+		$p = new \WP_HTML_Tag_Processor( GallerySlideshow::addVideoPosters( $content, [ 'innerBlocks' => [ $empty, $video ] ] ) );
+		$p->next_tag( 'video' );
+
+		$this->assertSame( 'https://cdn.example/img-41-large.jpg', $p->get_attribute( 'poster' ) );
+	}
 }

@@ -550,12 +550,6 @@ class gallery extends photopress_module {
 	}
 
 	/**
-	 * Width / height of the image the processor is on, from the attachment's
-	 * stored dimensions -- the same source the editor uses, so both lay the
-	 * mosaic out identically. Falls back to the metadata module's
-	 * data-aspectratio, which is rounded to two places.
-	 */
-	/**
 	 * Attachment ids of a gallery's videos, in order; 0 for a video with no
 	 * attachment (one linked by URL).
 	 *
@@ -586,6 +580,12 @@ class gallery extends photopress_module {
 		return ( ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) ? $meta['width'] / $meta['height'] : 0;
 	}
 
+	/**
+	 * Width / height of the image the processor is on, from the attachment's
+	 * stored dimensions -- the same source the editor uses, so both lay the
+	 * mosaic out identically. Falls back to the metadata module's
+	 * data-aspectratio, which is rounded to two places.
+	 */
 	private function aspectRatio( WP_HTML_Tag_Processor $p ) {
 
 		$id = (int) $p->get_attribute( 'data-id' );
