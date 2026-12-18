@@ -1,10 +1,15 @@
 name: Tests
 # Once a change: a pull request on each push to it, tested as merged with
-# master, and master as merged.
+# master, and master as merged. Master again every Wednesday, so a new
+# WordPress release candidate or release is tested without a push (they
+# usually come out on Tuesdays), and from the Actions tab on demand.
 on:
   push:
     branches: [ master ]
   pull_request:
+  schedule:
+    - cron: '17 6 * * 3'
+  workflow_dispatch:
 
 jobs:
   php:
@@ -139,7 +144,7 @@ jobs:
     # gives no token. Without it the offload spec skips. On the latest
     # release only, as the bucket takes one run at a time.
     - name: AWS
-      if: matrix.role == 'current' && vars.PP_E2E_AWS_ROLE != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+      if: matrix.role == 'current' && vars.PP_E2E_AWS_ROLE != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
       uses: aws-actions/configure-aws-credentials@v4
       with:
         role-to-assume: ${{ vars.PP_E2E_AWS_ROLE }}
