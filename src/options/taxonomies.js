@@ -15,7 +15,7 @@ import SaveBar from '../shared/save-bar.js';
 import SwitchRow from '../shared/switch-row.js';
 import { useAdvanced } from '../shared/advanced-options.js';
 import { FIELD_GROUPS, GUIDE_URL, fieldOf, guideUrl } from '../shared/metadata-fields.js';
-import { CAPTURE_ONE_URL, LIGHTROOM_URL } from './publishing.js';
+import { productUrl } from './publishing.js';
 import {
 	STANDARD,
 	archiveUrl,
@@ -835,8 +835,8 @@ export default function TaxonomySettings( { component, route } ) {
 						{ createInterpolateElement(
 							__( 'Changed keywords in Lightroom or Capture One? PhotoPress for <lightroom>Lightroom Classic</lightroom> and <captureone>Capture One</captureone> can send the new keywords to this website for you.' ),
 							{
-								lightroom: <a href={ LIGHTROOM_URL } target="_blank" rel="noopener" />,
-								captureone: <a href={ CAPTURE_ONE_URL } target="_blank" rel="noopener" />,
+								lightroom: <a href={ productUrl( 'lightroom', 'metadata-tab' ) } target="_blank" rel="noopener" />,
+								captureone: <a href={ productUrl( 'capture-one', 'metadata-tab' ) } target="_blank" rel="noopener" />,
 							}
 						) }
 					</p>

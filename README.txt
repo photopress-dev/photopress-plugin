@@ -72,7 +72,7 @@ Documentation: [Image Taxonomies](https://github.com/photopress-dev/photopress-p
 
 PhotoPress works with separate publishing plugins for Lightroom Classic and Capture One. They publish images to your website from the software you edit in, and update those images when you edit them again.
 
-Learn more: [PhotoPress for Lightroom Classic](https://photopress.io/lightroom/), [PhotoPress for Capture One](https://photopress.io/capture-one/).
+Learn more: [PhotoPress for Lightroom Classic](https://photopress.io/lightroom/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=publishing-plugins), [PhotoPress for Capture One](https://photopress.io/capture-one/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=publishing-plugins).
 
 = IMAGE TEMPLATES =
 

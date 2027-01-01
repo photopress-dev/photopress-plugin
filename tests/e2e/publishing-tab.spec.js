@@ -10,6 +10,8 @@ const PRODUCTS = {
 	'capture-one': { name: 'PhotoPress for Capture One', url: 'https://photopress.io/capture-one/' },
 };
 
+const utm = ( place ) => `?utm_source=photopress-plugin&utm_medium=settings&utm_campaign=publishing-plugins&utm_content=${ place }`;
+
 test( 'the Lightroom & Capture One tab: both plugins, with images of its own', async ( { page } ) => {
 	const elsewhere = [];
 	page.on( 'request', ( request ) => {
@@ -27,8 +29,7 @@ test( 'the Lightroom & Capture One tab: both plugins, with images of its own', a
 		await expect( card.getByRole( 'heading', { name } ) ).toBeVisible();
 		await expect( card ).toContainText( '14-day free trial' );
 		await expect( card ).not.toContainText( '$' );
-		// The address alone: no campaign or referral parameters.
-		await expect( card.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute( 'href', url );
+		await expect( card.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute( 'href', url + utm( 'settings-tab' ) );
 		for ( const img of await card.locator( 'img' ).all() ) {
 			await expect.poll( () => img.evaluate( ( el ) => el.complete && el.naturalWidth ) ).toBeGreaterThan( 0 );
 		}
@@ -44,8 +45,8 @@ test( 'the tab opens from its address, and the Metadata tab links to both plugin
 
 	await page.getByRole( 'tab', { name: 'Metadata' } ).click();
 	const line = page.locator( '.photopress-taxonomies__publishing' );
-	await expect( line.getByRole( 'link', { name: 'Lightroom Classic' } ) ).toHaveAttribute( 'href', PRODUCTS.lightroom.url );
-	await expect( line.getByRole( 'link', { name: 'Capture One' } ) ).toHaveAttribute( 'href', PRODUCTS[ 'capture-one' ].url );
+	await expect( line.getByRole( 'link', { name: 'Lightroom Classic' } ) ).toHaveAttribute( 'href', PRODUCTS.lightroom.url + utm( 'metadata-tab' ) );
+	await expect( line.getByRole( 'link', { name: 'Capture One' } ) ).toHaveAttribute( 'href', PRODUCTS[ 'capture-one' ].url + utm( 'metadata-tab' ) );
 } );
 
 test( 'on a phone the page is no wider than the screen', async ( { page } ) => {

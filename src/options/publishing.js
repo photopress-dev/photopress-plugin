@@ -10,8 +10,16 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import FeatureSection from '../shared/feature-section.js';
 
-export const LIGHTROOM_URL = 'https://photopress.io/lightroom/';
-export const CAPTURE_ONE_URL = 'https://photopress.io/capture-one/';
+/**
+ * A plugin's page on photopress.io, with the campaign parameters that say
+ * which link in the settings a visit came from. They are the same on every
+ * website, so they do not identify the website or the user.
+ *
+ * @param {string} product lightroom or capture-one.
+ * @param {string} place   The link's place: settings-tab or metadata-tab.
+ */
+export const productUrl = ( product, place ) =>
+	`https://photopress.io/${ product }/?utm_source=photopress-plugin&utm_medium=settings&utm_campaign=publishing-plugins&utm_content=${ place }`;
 
 const IMAGES = ( window.photopress_options_conf?.plugin_url || '' ) + '/static/images/';
 
@@ -22,7 +30,6 @@ const PRODUCTS = [
 		intro: __( 'Publish images from Lightroom Classic straight to your website.' ),
 		exports: __( 'Lightroom exports with your settings and uploads for you.' ),
 		requires: __( 'Requires Lightroom Classic' ),
-		url: LIGHTROOM_URL,
 		image: 'lightroom-export.jpg',
 		alt: __( 'Lightroom’s Export dialog with PhotoPress chosen' ),
 		glyph: 'glyph-white.png',
@@ -33,7 +40,6 @@ const PRODUCTS = [
 		intro: __( 'Publish images from Capture One straight to your website.' ),
 		exports: __( 'Capture One exports with your settings and uploads for you.' ),
 		requires: __( 'Requires Capture One 16 on macOS 12 or later' ),
-		url: CAPTURE_ONE_URL,
 		image: 'capture-one-publish.jpg',
 		alt: __( 'Capture One’s Publish menu with PhotoPress chosen' ),
 		glyph: 'glyph-black.png',
@@ -59,7 +65,7 @@ const Product = ( { product } ) => (
 					<strong>{ __( '14-day free trial' ) }</strong><br />
 					{ product.requires }
 				</p>
-				<Button variant="primary" href={ product.url } target="_blank" rel="noopener" aria-label={ sprintf( __( 'Learn more about %s (opens in a new tab)' ), product.name ) }>{ __( 'Learn more' ) }</Button>
+				<Button variant="primary" href={ productUrl( product.id, 'settings-tab' ) } target="_blank" rel="noopener" aria-label={ sprintf( __( 'Learn more about %s (opens in a new tab)' ), product.name ) }>{ __( 'Learn more' ) }</Button>
 			</div>
 		</div>
 	</section>
