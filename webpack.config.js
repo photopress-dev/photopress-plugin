@@ -63,6 +63,7 @@ module.exports = {
 		'gallery-layouts-inline.build': './src/frontend/gallery-layouts-inline.js',
 		'gallery-slideshow.build': './src/frontend/gallery-slideshow.js',
 		'replace-file.build': './src/admin/replace-file.js',
+		'publishing-tip.build': './src/admin/publishing-tip.js',
 	},
 	output: {
 		...defaultConfig.output,

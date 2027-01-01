@@ -28,6 +28,7 @@ const PHOTOPRESS_UNINSTALL_OPTIONS = [
 	'photopress_gallery_upgrade',
 	'photopress_search_relevanssi_added',
 	'photopress_search_relevanssi_synced',
+	'photopress_publishing_plugins',
 ];
 
 /** The transients it keeps. */
@@ -62,6 +63,9 @@ function photopress_uninstall_site() {
 
 	// What each post's Taxonomy Galleries show, for the page cache.
 	delete_post_meta_by_key( '_photopress_gallery_terms' );
+
+	// Who turned the publishing plugins' tip off.
+	delete_metadata( 'user', 0, 'photopress_publishing_tip_off', '', true );
 
 	// Another active plugin's copy of Action Scheduler runs its queue from
 	// this event; without one, nothing would.

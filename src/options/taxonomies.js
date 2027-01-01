@@ -13,9 +13,9 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import JobPanel from '../shared/jobs.js';
 import SaveBar from '../shared/save-bar.js';
 import SwitchRow from '../shared/switch-row.js';
+import { productUrl } from '../shared/product-url.js';
 import { useAdvanced } from '../shared/advanced-options.js';
 import { FIELD_GROUPS, GUIDE_URL, fieldOf, guideUrl } from '../shared/metadata-fields.js';
-import { productUrl } from './publishing.js';
 import {
 	STANDARD,
 	archiveUrl,

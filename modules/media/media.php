@@ -42,6 +42,7 @@ class media extends photopress_module {
 		CdnInvalidator::addHooks();
 		EnableMediaReplace::addHooks();
 		ReplaceFileButton::addHooks();
+		PublishingTip::addHooks();
 
 		OffloadMedia::filteringUploads( [ $this, 'setCacheControl' ] );
 		add_action( 'rest_api_init', [ $this, 'registerRoutes' ] );
