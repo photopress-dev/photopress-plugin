@@ -7,7 +7,7 @@ License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 2.6.1
+Stable tag: 2.7.0
 
 Making WordPress work for photographers with beautiful image galleries, slideshows, meta-data tools, and more.
 
@@ -169,6 +169,12 @@ Every other taxonomy, added in the settings, gets pp_ and its singular name: pp_
 21. SEO tab: the sitemap in use, and unneeded archives turned off
 
 == Changelog ==
+
+= 2.7.0 =
+
+* Added a Lightroom & Capture One settings tab, about the separate plugins that publish from them.
+* Added a tip about those plugins to the details of images made in Lightroom Classic or Capture One.
+* Fixed HTML in an image's metadata not being escaped when the metadata is shown as a list.
 
 = 2.6.1 =
 
