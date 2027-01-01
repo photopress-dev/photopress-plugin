@@ -319,6 +319,24 @@ final class XmpReaderTest extends TestCase {
 		$this->assertSame( 'Phase One IQ4', $md->getCamera() );
 	}
 
+	public function test_metadata_html_is_escaped(): void {
+
+		$html = ( new XmpReader() )->render( [
+			'photopress:camera' => '<img src=x onerror=alert(1)> cam',
+			'dc:subject'        => [ 'one', '<b>two</b>' ],
+			'<i>key</i>'        => 'value',
+		] );
+
+		$this->assertSame(
+			'<dl class="table-display">'
+			. '<DT>Camera:</DT><DD>&lt;img src=x onerror=alert(1)&gt; cam</DD>'
+			. '<DT>Keywords:</DT><DD>one, &lt;b&gt;two&lt;/b&gt;</DD>'
+			. '<DT>&lt;i&gt;key&lt;/i&gt;:</DT><DD>value</DD>'
+			. '</dl>',
+			$html
+		);
+	}
+
 	public function test_get_xmp_with_several_names_returns_each(): void {
 
 		$md = new XmpReader();

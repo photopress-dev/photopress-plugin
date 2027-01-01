@@ -459,7 +459,7 @@ class XmpReader {
 						$v = implode(', ', $v);
 					}
 					
-					$md .= sprintf($template, $this->getLabel($k), $v);
+					$md .= sprintf( $template, esc_html( $this->getLabel( $k ) ), esc_html( $v ) );
 					$i++;
 				}
 			}
