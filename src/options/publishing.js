@@ -9,17 +9,7 @@ import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
 import FeatureSection from '../shared/feature-section.js';
-
-/**
- * A plugin's page on photopress.io, with the campaign parameters that say
- * which link in the settings a visit came from. They are the same on every
- * website, so they do not identify the website or the user.
- *
- * @param {string} product lightroom or capture-one.
- * @param {string} place   The link's place: settings-tab or metadata-tab.
- */
-export const productUrl = ( product, place ) =>
-	`https://photopress.io/${ product }/?utm_source=photopress-plugin&utm_medium=settings&utm_campaign=publishing-plugins&utm_content=${ place }`;
+import { productUrl } from '../shared/product-url.js';
 
 const IMAGES = ( window.photopress_options_conf?.plugin_url || '' ) + '/static/images/';
 

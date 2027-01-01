@@ -2,7 +2,7 @@
 
 Contributors: padams
 Donate link: https://github.com/sponsors/padams
-Tags: photos, images, gallery, gallery block, masonry, meta-data, photopress, image taxonomies, EXIF, XMP, IPTC, gutenberg
+Tags: gallery, photography, image taxonomies, EXIF, masonry
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 6.6

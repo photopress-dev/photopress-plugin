@@ -12,6 +12,7 @@ use PhotoPress\modules\media\ReplaceFileButton;
 final class ReplaceFileButtonTest extends TestCase {
 
 	private array $caps = [];
+	private $off = '';
 
 	protected function setUp(): void {
 
@@ -23,6 +24,9 @@ final class ReplaceFileButtonTest extends TestCase {
 			'current_user_can'       => fn( $cap ) => $this->caps[ $cap ] ?? false,
 			'esc_html__'             => static fn( $text ) => $text,
 			'wp_script_is'           => true,
+			'get_current_user_id'    => 1,
+			'get_user_meta'          => fn() => $this->off,
+			'get_option'             => [],
 		] );
 	}
 
@@ -34,6 +38,16 @@ final class ReplaceFileButtonTest extends TestCase {
 		$this->assertSame( 'html', $fields['photopress_replace_file']['input'] );
 		$this->assertStringContainsString( 'data-id="12"', $fields['photopress_replace_file']['html'] );
 		$this->assertStringContainsString( '>Replace file</button>', $fields['photopress_replace_file']['html'] );
+	}
+
+	public function test_the_tip_has_a_place_until_it_is_turned_off(): void {
+
+		$html = static fn() => ReplaceFileButton::field( [], (object) [ 'ID' => 12 ] )['photopress_replace_file']['html'];
+
+		$this->assertStringContainsString( '<span class="photopress-publishing-tip" data-id="12"></span>', $html() );
+
+		$this->off = '1';
+		$this->assertStringNotContainsString( 'photopress-publishing-tip', $html() );
 	}
 
 	public function test_no_button_for_other_files_or_without_the_rights_to_replace(): void {
