@@ -68,6 +68,12 @@ Documentation: [Child Pages Gallery](https://github.com/photopress-dev/photopres
 
 Documentation: [Image Taxonomies](https://github.com/photopress-dev/photopress-plugin/wiki/Image-Taxonomies), [Alt Text and Descriptions](https://github.com/photopress-dev/photopress-plugin/wiki/Alt-Text-and-Descriptions), [Licensing](https://github.com/photopress-dev/photopress-plugin/wiki/Licensing).
 
+= WORKS WITH LIGHTROOM AND CAPTURE ONE =
+
+PhotoPress works with separate publishing plugins for Lightroom Classic and Capture One. They publish images to your website from the software you edit in, and update those images when you edit them again.
+
+Learn more: [PhotoPress for Lightroom Classic](https://photopress.io/lightroom/), [PhotoPress for Capture One](https://photopress.io/capture-one/).
+
 = IMAGE TEMPLATES =
 
 PhotoPress adds two templates to block themes: Image Archives and Image Pages. They need WordPress 6.7 or later. If the theme has its own template for these pages, the theme's is used.

@@ -34,6 +34,7 @@ import ImagesSettings from './options/images.js';
 import GallerySettings from './options/gallery.js';
 import SearchSettings from './options/search.js';
 import SeoSettings from './options/seo.js';
+import PublishingPlugins from './options/publishing.js';
 
 class SettingsPage extends Component {
 	
@@ -119,6 +120,9 @@ class SettingsPage extends Component {
 			);
 			
 		});	
+		
+		// Not a module: it has no settings.
+		tabs.push( { name: 'photopress_core_publishing', title: __( 'Lightroom & Capture One' ), className: 'tab-one' } );
 		
 		return tabs;
 	}
@@ -263,6 +267,12 @@ class SettingsPage extends Component {
 				case "photopress_core_seo":
 					
 					rf = renderSeoSettings;
+				
+					break;	
+					
+				case "photopress_core_publishing":
+					
+					rf = () => <PublishingPlugins />;
 				
 					break;	
 			}

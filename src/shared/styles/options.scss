@@ -51,6 +51,12 @@ $box-shadow: 0 0 0 1px #ccd0d4,0 1px 1px 1px rgba(0,0,0,.04);
 				margin-bottom: 25px;
 				background-color: #fff;
 				box-shadow: $box-shadow;
+				// On a narrow screen the tabs scroll, rather than run off the page.
+				overflow-x: auto;
+
+				> * {
+					flex: none;
+				}
 			}
 			
 			.active-tab {
@@ -812,4 +818,124 @@ input[type="checkbox"] {
 
 .photopress-template__insert.components-button {
 	height: 40px;
+}
+
+// The Lightroom & Capture One tab (src/options/publishing.js).
+.photopress-products__intro {
+	margin-bottom: 24px;
+
+	h1 {
+		margin: 0 0 6px;
+		padding: 0;
+		font-size: 23px;
+		font-weight: 400;
+		line-height: 1.3;
+	}
+
+	p {
+		max-width: 760px;
+		margin: 0;
+		font-size: 14px;
+	}
+}
+
+.photopress-products {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+	gap: 24px;
+	margin-bottom: 24px;
+}
+
+.photopress-product {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+
+	p,
+	ul {
+		margin: 0;
+	}
+
+	ul {
+		padding-left: 18px;
+		list-style: disc;
+	}
+}
+
+.photopress-product__image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 40 / 21;
+	object-fit: cover;
+	object-position: top left;
+	border-bottom: 1px solid #dcdcde;
+}
+
+.photopress-product__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 14px;
+	padding: 20px 24px 24px;
+}
+
+.photopress-product__name {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+
+	h2 {
+		margin: 0;
+		font-size: 18px;
+		line-height: 1.3;
+	}
+}
+
+.photopress-product__icon {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 44px;
+	height: 44px;
+	border: 1px solid #c8c4bd;
+	border-radius: 9px;
+	background: #fff;
+
+	&.is-lightroom {
+		border-color: #001e36;
+		background: #001e36;
+	}
+
+	img {
+		width: 32px;
+		height: 32px;
+	}
+}
+
+.photopress-product__buy {
+	margin-top: auto;
+
+	p {
+		margin-bottom: 12px;
+	}
+}
+
+.photopress-products__setup ol {
+	margin: 0 0 20px 18px;
+}
+
+.photopress-products__links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+}
+
+.photopress-taxonomies__publishing {
+	margin: 14px 0 0;
 }
