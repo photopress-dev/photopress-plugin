@@ -56,7 +56,7 @@ const Product = ( { product } ) => (
 			</ul>
 			<div className="photopress-product__buy">
 				<p>
-					<strong>{ __( '$99, with a 14-day free trial' ) }</strong><br />
+					<strong>{ __( '14-day free trial' ) }</strong><br />
 					{ product.requires }
 				</p>
 				<Button variant="primary" href={ product.url } target="_blank" rel="noopener" aria-label={ sprintf( __( 'Learn more about %s (opens in a new tab)' ), product.name ) }>{ __( 'Learn more' ) }</Button>

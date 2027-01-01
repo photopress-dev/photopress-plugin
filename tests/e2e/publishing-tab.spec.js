@@ -25,6 +25,8 @@ test( 'the Lightroom & Capture One tab: both plugins, with images of its own', a
 	for ( const [ id, { name, url } ] of Object.entries( PRODUCTS ) ) {
 		const card = page.locator( `[data-product="${ id }"]` );
 		await expect( card.getByRole( 'heading', { name } ) ).toBeVisible();
+		await expect( card ).toContainText( '14-day free trial' );
+		await expect( card ).not.toContainText( '$' );
 		// The address alone: no campaign or referral parameters.
 		await expect( card.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute( 'href', url );
 		for ( const img of await card.locator( 'img' ).all() ) {
