@@ -5,7 +5,7 @@
  * already uploaded. All are kept in the custom_taxonomies setting; see
  * taxonomy-model.js and modules/metadata/TaxonomyModel.php.
  */
-import { Fragment, createContext, useContext, useEffect, useRef, useState } from '@wordpress/element';
+import { Fragment, createContext, createInterpolateElement, useContext, useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, CheckboxControl, ExternalLink, FormToggle, Notice, SelectControl, TextControl } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -15,6 +15,7 @@ import SaveBar from '../shared/save-bar.js';
 import SwitchRow from '../shared/switch-row.js';
 import { useAdvanced } from '../shared/advanced-options.js';
 import { FIELD_GROUPS, GUIDE_URL, fieldOf, guideUrl } from '../shared/metadata-fields.js';
+import { productUrl } from './publishing.js';
 import {
 	STANDARD,
 	archiveUrl,
@@ -829,6 +830,16 @@ export default function TaxonomySettings( { component, route } ) {
 							</tr>
 						) ) }
 					</Table>
+
+					<p className="photopress-taxonomies__publishing">
+						{ createInterpolateElement(
+							__( 'Changed keywords in Lightroom or Capture One? PhotoPress for <lightroom>Lightroom Classic</lightroom> and <captureone>Capture One</captureone> can send the new keywords to this website for you.' ),
+							{
+								lightroom: <a href={ productUrl( 'lightroom', 'metadata-tab' ) } target="_blank" rel="noopener" />,
+								captureone: <a href={ productUrl( 'capture-one', 'metadata-tab' ) } target="_blank" rel="noopener" />,
+							}
+						) }
+					</p>
 
 					{ unclaimed.length > 0 && (
 						<div className="photopress-taxonomies__found">
